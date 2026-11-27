@@ -1,0 +1,22 @@
+version: '3'
+
+vars:
+  IMAGE_NAME: enhanz-test
+
+tasks:
+  build:
+    desc: Build test container
+    sources:
+      - Dockerfile
+      - init.sh
+      - .shellspec
+      - spec/**
+    status:
+      - docker image inspect {{.IMAGE_NAME}} >/dev/null 2>&1
+    cmd: docker build -t {{.IMAGE_NAME}} .
+
+  test:
+    desc: Run tests in container
+    deps:
+      - build
+    cmd: docker run --rm {{.IMAGE_NAME}}
