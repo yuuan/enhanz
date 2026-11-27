@@ -398,6 +398,118 @@ Describe "default preview (integration)"
 End
 
 # =========================================================================
+# Custom arguments (ENHANZ_ARG_*)
+# =========================================================================
+
+Describe "enhanz::cd::mode"
+  Parameters
+    "-"         hyphen
+    "."         single_dot
+    ".."        double_dot
+    "~"         home
+    "$HOME"     home
+    "..."       ""
+    "/tmp"      ""
+    ""          ""
+  End
+
+  It "maps '$1' to mode '$2' with the default arguments"
+    When call enhanz::cd::mode "$1"
+    The variable REPLY should equal "$2"
+  End
+End
+
+Describe "enhanz::cd with custom arguments"
+  setup() {
+    enhanz::cd::ready() { return 0; }
+    zi() { echo "zi-was-called"; }
+    cd /usr/local/bin
+  }
+  Before "setup"
+
+  It "opens the ancestor selection with ENHANZ_ARG_DOUBLE_DOT"
+    ENHANZ_ARG_DOUBLE_DOT="..."
+    export ENHANZ_FILTER="sed -n 2p"  # pick /usr/
+    When call enhanz::cd ...
+    The variable PWD should equal "/usr"
+  End
+
+  It "lets '..' act as plain cd when ENHANZ_ARG_DOUBLE_DOT is changed"
+    ENHANZ_ARG_DOUBLE_DOT="..."
+    export ENHANZ_FILTER="false"  # would cancel if it were called
+    When call enhanz::cd ..
+    The variable PWD should equal "/usr/local"
+  End
+
+  It "lets '..' act as plain cd when ENHANZ_ARG_DOUBLE_DOT is empty"
+    ENHANZ_ARG_DOUBLE_DOT=""
+    export ENHANZ_FILTER="false"
+    When call enhanz::cd ..
+    The variable PWD should equal "/usr/local"
+  End
+
+  It "lets '.' act as plain cd when ENHANZ_ARG_SINGLE_DOT is empty"
+    ENHANZ_ARG_SINGLE_DOT=""
+    export ENHANZ_FILTER="head -1"  # would pick the first subdir... if called
+    When call enhanz::cd .
+    The variable PWD should equal "/usr/local/bin"
+  End
+
+  It "calls zi with ENHANZ_ARG_HYPHEN"
+    ENHANZ_ARG_HYPHEN=","
+    When call enhanz::cd ,
+    The output should equal "zi-was-called"
+  End
+
+  It "lets '-' go back to OLDPWD when ENHANZ_ARG_HYPHEN is changed"
+    ENHANZ_ARG_HYPHEN=","
+    cd /tmp
+    When call enhanz::cd -
+    The output should not include "zi-was-called"
+    The variable PWD should equal "/usr/local/bin"
+  End
+
+  It "opens the home selection with ENHANZ_ARG_HOME"
+    ENHANZ_ARG_HOME="@"
+    export ENHANZ_FILTER="head -1"  # pick $HOME itself
+    When call enhanz::cd @
+    The variable PWD should equal "$HOME"
+  End
+
+  It "matches the ~-expanded form of ENHANZ_ARG_HOME"
+    HOME="$(mktemp -d)"
+    mkdir -p "$HOME/only"
+    ENHANZ_ARG_HOME="~"
+    export ENHANZ_FILTER="sed -n 2p"  # pick $HOME/only/ from the selection
+    When call enhanz::cd "$HOME"
+    The variable PWD should equal "$HOME/only"
+  End
+
+  It "lets \$HOME act as plain cd when ENHANZ_ARG_HOME is empty"
+    ENHANZ_ARG_HOME=""
+    export ENHANZ_FILTER="false"
+    When call enhanz::cd "$HOME"
+    The variable PWD should equal "$HOME"
+  End
+End
+
+Describe "enhanz::cd with custom arguments (non-interactive)"
+  It "reads ENHANZ_ARG_DOUBLE_DOT as '..'"
+    ENHANZ_ARG_DOUBLE_DOT="..."
+    cd /usr/local/bin
+    When call enhanz::cd ...
+    The variable PWD should equal "/usr/local"
+  End
+
+  It "reads ENHANZ_ARG_HOME as \$HOME"
+    ENHANZ_ARG_HOME="@"
+    cd /tmp
+    When call enhanz::cd @
+    The variable PWD should equal "$HOME"
+  End
+End
+
+# =========================================================================
 # Plain cd fallback (non-interactive / no filter)
 # =========================================================================
 

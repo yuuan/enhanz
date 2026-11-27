@@ -20,6 +20,10 @@ enhancd の代替として、zoxide の frecency データベースと fzf の�
 | `ENHANZ_PREVIEW` | eza / ls (後述) | fzf のプレビューコマンド (`{}` が候補のパス) |
 | `ENHANZ_FILTER` | fzf-tmux + `ENHANZ_PREVIEW` (後述) | fzf コマンド全体 |
 | `ENHANZ_FD_MAX_DEPTH` | `1` | サブディレクトリ列挙の深さ |
+| `ENHANZ_ARG_HYPHEN` | `-` | `zi` を開く引数 |
+| `ENHANZ_ARG_SINGLE_DOT` | `.` | カレントディレクトリ以下を選ぶ引数 |
+| `ENHANZ_ARG_DOUBLE_DOT` | `..` | 祖先を選ぶ引数 |
+| `ENHANZ_ARG_HOME` | `~` | ホーム以下を選ぶ引数 (`~` を `$HOME` に展開した形にも一致) |
 
 ### ENHANZ_PREVIEW デフォルト値
 
@@ -41,6 +45,10 @@ fzf-tmux --preview '<ENHANZ_PREVIEW>' --preview-window right,50% --height 35% --
 
 ## 引数ディスパッチ
 
+`-` / `.` / `..` / `~` は既定値で、`ENHANZ_ARG_*` で別の文字列に変えられる（enhancd の `ENHANCD_ARG_*` と同じ）。変えた場合や空文字列にした場合、元の `-` / `.` / `..` / `~` は素の `cd` として振る舞う。
+
+例: `ENHANZ_ARG_DOUBLE_DOT=...` にすると `cd ...` で祖先を選び、`cd ..` は普通に親へ移動する。
+
 | 入力 | 動作 |
 |------|------|
 | (なし) | zoxide リスト（先頭に `$HOME`、カレントディレクトリは除外）→ fzf → cd |
@@ -60,7 +68,7 @@ fzf-tmux --preview '<ENHANZ_PREVIEW>' --preview-window right,50% --height 35% --
 - 標準入力と標準出力が端末である (`-t 0 && -t 1`)。`$(cd ..; pwd)` のように出力をキャプチャしている場合は満たさない
 - `ENHANZ_FILTER` の先頭のコマンドが存在する
 
-フォールバック時は、引数なしで `$HOME`、`-` で `$OLDPWD`、`..` で親ディレクトリへ移動し、存在しないパスは `zi` に渡さず `cd` のエラーで終了ステータス 1 になる。
+フォールバック時は、`ENHANZ_ARG_*` に一致する引数を本来の意味（`-` / `.` / `..` / `$HOME`）に読み替える。また、引数なしで `$HOME`、`-` で `$OLDPWD`、`..` で親ディレクトリへ移動し、存在しないパスは `zi` に渡さず `cd` のエラーで終了ステータス 1 になる。
 
 ## エラーハンドリング
 
@@ -84,6 +92,7 @@ alias cd='enhanz::cd'
 ## 内部関数
 
 - `enhanz::filter::available` - `ENHANZ_FILTER` の先頭のコマンドが存在するか判定
+- `enhanz::cd::mode` - 引数が `ENHANZ_ARG_*` のどれに一致するかを `REPLY` に設定
 - `enhanz::cd::ready` - 対話的に動作できるか判定（「非対話時のフォールバック」参照）
 - `enhanz::filter` - 候補が 2 件以上のとき `ENHANZ_FILTER` を評価して fzf を実行（0 件 / 1 件 / 空選択の扱いは「エラーハンドリング」を参照）
 - `enhanz::list::subdirs` - 指定パス自身を先頭に出力し、続けて fd でサブディレクトリを列挙

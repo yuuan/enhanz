@@ -18,6 +18,15 @@ fi
 : "${ENHANZ_FILTER:="fzf-tmux --preview ${(qq)ENHANZ_PREVIEW} --preview-window right,50% --height 35% --reverse --ansi"}"
 : "${ENHANZ_FD_MAX_DEPTH:=1}"
 
+# Arguments that open the interactive selection (as enhancd's ENHANCD_ARG_*).
+# Set one to an empty string to disable it; the plain argument (e.g. "..")
+# then behaves as builtin cd. ENHANZ_ARG_HOME also matches its ~-expanded
+# form, so `cd ~` (expanded to $HOME by the shell) triggers it.
+: "${ENHANZ_ARG_HYPHEN=-}"
+: "${ENHANZ_ARG_SINGLE_DOT=.}"
+: "${ENHANZ_ARG_DOUBLE_DOT=..}"
+: "${ENHANZ_ARG_HOME=~}"
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -91,57 +100,92 @@ enhanz::list::zoxide() {
   zoxide query --list --exclude "$PWD"
 }
 
+# Set REPLY to the interactive mode the argument triggers
+# (hyphen / single_dot / double_dot / home), or to "" if none.
+enhanz::cd::mode() {
+  local arg="$1"
+  REPLY=""
+  [[ -z "$arg" ]] && return
+
+  if [[ -n "$ENHANZ_ARG_HYPHEN" && "$arg" == "$ENHANZ_ARG_HYPHEN" ]]; then
+    REPLY=hyphen
+  elif [[ -n "$ENHANZ_ARG_SINGLE_DOT" && "$arg" == "$ENHANZ_ARG_SINGLE_DOT" ]]; then
+    REPLY=single_dot
+  elif [[ -n "$ENHANZ_ARG_DOUBLE_DOT" && "$arg" == "$ENHANZ_ARG_DOUBLE_DOT" ]]; then
+    REPLY=double_dot
+  elif [[ -n "$ENHANZ_ARG_HOME" ]] &&
+       [[ "$arg" == "$ENHANZ_ARG_HOME" || "$arg" == "${ENHANZ_ARG_HOME/#\~/$HOME}" ]]; then
+    REPLY=home
+  fi
+}
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
 enhanz::cd() {
-  local dest
+  local dest REPLY
 
-  # cd options (-P, -L, -q, -s, --, -<n>), dir stack entries (+<n>) and the
-  # two-argument form (cd old new) are for builtin cd (as enhancd)
-  if (( $# > 1 )) || [[ "${1-}" == -?* || "${1-}" == +<-> ]]; then
+  # Two-argument form (cd old new): builtin cd
+  if (( $# > 1 )); then
     builtin cd "$@"
     return
   fi
 
-  # Not interactive (scripts, $(...), pipes) or no filter: act as plain cd
+  enhanz::cd::mode "${1-}"
+  local mode="$REPLY"
+
+  # cd options (-P, -L, -q, -s, --, -<n>) and dir stack entries (+<n>)
+  # are for builtin cd (as enhancd)
+  if [[ -z "$mode" ]] && [[ "${1-}" == -?* || "${1-}" == +<-> ]]; then
+    builtin cd "$@"
+    return
+  fi
+
+  # Not interactive (scripts, $(...), pipes) or no filter: act as plain cd,
+  # reading a custom argument (e.g. ENHANZ_ARG_DOUBLE_DOT=...) as its meaning
   if ! enhanz::cd::ready; then
-    builtin cd "$@"
+    case "$mode" in
+      hyphen)     builtin cd - ;;
+      single_dot) builtin cd . ;;
+      double_dot) builtin cd .. ;;
+      home)       builtin cd "$HOME" ;;
+      *)          builtin cd "$@" ;;
+    esac
     return
   fi
 
-  case "${1-}" in
-    "")
-      # No args: zoxide list (with ~ at top) -> fzf -> cd
-      dest="$(enhanz::list::zoxide | enhanz::filter)" || return
-      ;;
-    -)
-      # Dash: delegate to zoxide interactive
+  case "$mode" in
+    hyphen)
+      # Delegate to zoxide interactive
       zi
       return
       ;;
-    .)
-      # Dot: current directory itself + its subdirectories
+    single_dot)
+      # Current directory itself + its subdirectories
       dest="$(enhanz::list::subdirs . | enhanz::filter)" || return
       ;;
-    ..)
-      # Double dot: ancestors of the current directory (nearest first)
+    double_dot)
+      # Ancestors of the current directory (nearest first)
       dest="$(enhanz::list::parents | enhanz::filter)" || return
       ;;
-    ~|"$HOME")
-      # Home: home itself + its subdirectories
+    home)
+      # Home itself + its subdirectories
       dest="$(enhanz::list::subdirs "$HOME" | enhanz::filter)" || return
       ;;
     *)
-      if [[ -d "$1" ]]; then
-        # Existing directory: go directly
+      if (( $# == 0 )); then
+        # No args: zoxide list (with ~ at top) -> fzf -> cd
+        dest="$(enhanz::list::zoxide | enhanz::filter)" || return
+      elif [[ "$1" == - || -d "$1" ]]; then
+        # "-" (when ENHANZ_ARG_HYPHEN is changed) or an existing directory
         builtin cd "$1"
+        return
       else
         # Anything else: let zoxide handle it
         zi "$1"
+        return
       fi
-      return
       ;;
   esac
 
