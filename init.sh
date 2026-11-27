@@ -44,6 +44,12 @@ fi
 : "${ENHANZ_ARG_DOUBLE_DOT=..}"
 : "${ENHANZ_ARG_HOME=~}"
 
+# What ENHANZ_ARG_HYPHEN (cd -) opens:
+#   dirstack - select from the directory stack, or builtin cd - if it is empty
+#   zi       - delegate to zoxide's interactive selection
+#   builtin  - always builtin cd - (back to OLDPWD)
+: "${ENHANZ_HYPHEN_MODE:=dirstack}"
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -218,6 +224,20 @@ enhanz::cd() {
 
   case "$mode" in
     hyphen)
+      case "$ENHANZ_HYPHEN_MODE" in
+        zi)
+          zi
+          return
+          ;;
+        builtin)
+          builtin cd -
+          return
+          ;;
+        dirstack) ;;
+        *)
+          echo "enhanz: unknown ENHANZ_HYPHEN_MODE '$ENHANZ_HYPHEN_MODE', using dirstack" >&2
+          ;;
+      esac
       # Directory stack (pushd / AUTO_PUSHD) if any, otherwise back to OLDPWD
       local stack
       stack="$(enhanz::list::dirstack)"

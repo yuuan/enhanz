@@ -106,6 +106,39 @@ Describe "enhanz::cd dispatch"
       The variable PWD should equal "/usr"
     End
 
+    It "delegates to zi with ENHANZ_HYPHEN_MODE=zi"
+      zi() { echo "zi-was-called"; }
+      ENHANZ_HYPHEN_MODE=zi
+      cd /usr; pushd -q /tmp
+      When call enhanz::cd -
+      The output should equal "zi-was-called"
+      The variable PWD should equal "/tmp"
+    End
+
+    It "delegates to zi with ENHANZ_HYPHEN_MODE=zi even if the stack is empty"
+      zi() { echo "zi-was-called"; }
+      ENHANZ_HYPHEN_MODE=zi
+      When call enhanz::cd -
+      The output should equal "zi-was-called"
+    End
+
+    It "goes back to OLDPWD with ENHANZ_HYPHEN_MODE=builtin even if the stack is not empty"
+      ENHANZ_HYPHEN_MODE=builtin
+      cd /usr; pushd -q /tmp; pushd -q /usr/local  # stack: /tmp /usr
+      cd /usr/local/bin                            # OLDPWD: /usr/local
+      export ENHANZ_FILTER="false"  # cancel: stays if the selection is opened
+      When call enhanz::cd -
+      The variable PWD should equal "/usr/local"
+    End
+
+    It "warns about an unknown ENHANZ_HYPHEN_MODE and uses dirstack"
+      ENHANZ_HYPHEN_MODE=typo
+      cd /usr; pushd -q /tmp
+      When call enhanz::cd -
+      The error should include "unknown ENHANZ_HYPHEN_MODE 'typo'"
+      The variable PWD should equal "/usr"
+    End
+
     It "moves to a single stack entry without the filter"
       cd /usr; pushd -q /tmp
       export ENHANZ_FILTER="false"
@@ -552,6 +585,15 @@ Describe "enhanz::cd with custom arguments (non-interactive)"
     cd /usr/local/bin
     When call enhanz::cd ...
     The variable PWD should equal "/usr/local"
+  End
+
+  It "goes back to OLDPWD with ENHANZ_HYPHEN_MODE=zi"
+    zi() { echo "zi-was-called"; }
+    ENHANZ_HYPHEN_MODE=zi
+    cd /usr; cd /tmp
+    When call enhanz::cd -
+    The output should not include "zi-was-called"
+    The variable PWD should equal "/usr"
   End
 
   It "reads ENHANZ_ARG_HOME as \$HOME"

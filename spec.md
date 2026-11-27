@@ -21,7 +21,8 @@ enhancd の代替として、zoxide の frecency データベースと fzf の�
 | `ENHANZ_FILTER` | fzf-tmux + `ENHANZ_PREVIEW` (後述) | fzf コマンド全体 |
 | `ENHANZ_FD_MAX_DEPTH` | `1` | サブディレクトリ列挙の深さ |
 | `ENHANZ_USE_ABBREV` | `false` | `true` で候補の `$HOME` を `~` と表示する（選択後は `$HOME` に戻す）。既定のプレビューを対応させるため、`init.sh` の読み込み前に設定する |
-| `ENHANZ_ARG_HYPHEN` | `-` | ディレクトリスタックから選ぶ引数 |
+| `ENHANZ_ARG_HYPHEN` | `-` | ディレクトリスタックから選ぶ（`ENHANZ_HYPHEN_MODE` 参照）引数 |
+| `ENHANZ_HYPHEN_MODE` | `dirstack` | `ENHANZ_ARG_HYPHEN` の動作。`dirstack`: ディレクトリスタックから選ぶ（空なら `builtin cd -`）、`zi`: `zi` に委譲する、`builtin`: 常に `builtin cd -`。それ以外の値は警告を出して `dirstack` として扱う |
 | `ENHANZ_ARG_SINGLE_DOT` | `.` | カレントディレクトリ以下を選ぶ引数 |
 | `ENHANZ_ARG_DOUBLE_DOT` | `..` | 祖先を選ぶ引数 |
 | `ENHANZ_ARG_HOME` | `~` | ホーム以下を選ぶ引数 (`~` を `$HOME` に展開した形にも一致) |
@@ -56,7 +57,7 @@ fzf-tmux --preview '<ENHANZ_PREVIEW>' --preview-window right,50% --height 35% --
 |------|------|
 | (なし) | zoxide リスト（先頭に `$HOME`、カレントディレクトリは除外）→ fzf → cd |
 | (なし) + 標準入力がパイプ | 標準入力の各行を候補にする → fzf → cd（例: `ghq list -p \| cd`） |
-| `-` | ディレクトリスタック（新しい順、カレントと重複を除く）→ fzf → cd。スタックが空なら `builtin cd -`（`$OLDPWD` へ戻る） |
+| `-` | `ENHANZ_HYPHEN_MODE=dirstack`（既定）: ディレクトリスタック（新しい順、カレントと重複を除く）→ fzf → cd。スタックが空なら `builtin cd -`（`$OLDPWD` へ戻る）<br>`ENHANZ_HYPHEN_MODE=zi`: `zi` に委譲<br>`ENHANZ_HYPHEN_MODE=builtin`: 常に `builtin cd -`（`$OLDPWD` へ戻る） |
 | `.` | カレントディレクトリ自身（先頭）+ そのサブディレクトリ → fzf → cd |
 | `..` | カレントディレクトリの祖先（直上の親が先頭、`/` まで）→ fzf → cd（enhancd / zsh-bd 方式） |
 | `~` / `$HOME` | ホームディレクトリ自身（先頭）+ そのサブディレクトリ → fzf → cd |
