@@ -15,7 +15,24 @@ if [[ -z "${ENHANZ_PREVIEW-}" ]]; then
     ENHANZ_PREVIEW='ls -alFG {}'  # BSD (macOS)
   fi
 fi
-: "${ENHANZ_FILTER:="fzf-tmux --preview ${(qq)ENHANZ_PREVIEW} --preview-window right,50% --height 35% --reverse --ansi"}"
+
+# Show $HOME as ~ in the candidates (as enhancd's ENHANCD_USE_ABBREV).
+# Set it before sourcing this file so that the default preview handles ~.
+: "${ENHANZ_USE_ABBREV:=false}"
+
+if [[ -z "${ENHANZ_FILTER-}" ]]; then
+  () {
+    local preview="$ENHANZ_PREVIEW"
+    if [[ "$ENHANZ_USE_ABBREV" == true ]]; then
+      # fzf quotes {} (e.g. '~/src'), so expand a leading ~ before previewing.
+      # Kept POSIX because fzf runs the preview with $SHELL.
+      local expand='p={}; case "$p" in "~"|"~/"*) p="$HOME${p#\~}";; esac; '
+      local quoted_p='"$p"'
+      preview="${expand}${preview//\{\}/$quoted_p}"
+    fi
+    ENHANZ_FILTER="fzf-tmux --preview ${(qq)preview} --preview-window right,50% --height 35% --reverse --ansi"
+  }
+fi
 : "${ENHANZ_FD_MAX_DEPTH:=1}"
 
 # Arguments that open the interactive selection (as enhancd's ENHANCD_ARG_*).
@@ -53,9 +70,30 @@ enhanz::filter() {
     return 0
   fi
 
+  if [[ "$ENHANZ_USE_ABBREV" == true ]]; then
+    input="$(enhanz::abbrev "${lines[@]}")"
+  fi
+
   selected="$(print -r -- "$input" | eval "$ENHANZ_FILTER")"
-  [[ -n "$selected" ]] && print -r -- "$selected"
-  return 0
+  [[ -z "$selected" ]] && return 0
+
+  if [[ "$ENHANZ_USE_ABBREV" == true && ( "$selected" == "~" || "$selected" == "~/"* ) ]]; then
+    selected="$HOME${selected#\~}"
+  fi
+  print -r -- "$selected"
+}
+
+# Print each path with a leading $HOME replaced by ~ (only on a path
+# boundary: $HOME2 is left as is).
+enhanz::abbrev() {
+  local line
+  for line in "$@"; do
+    if [[ "$line" == "$HOME" || "$line" == "$HOME"/* ]]; then
+      print -r -- "~${line#"$HOME"}"
+    else
+      print -r -- "$line"
+    fi
+  done
 }
 
 # Succeed if the command at the head of ENHANZ_FILTER can be run.

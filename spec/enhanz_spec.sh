@@ -391,6 +391,25 @@ Describe "default preview (integration)"
     The status should be success
   End
 
+  # Like fzf: replace {} with the single-quoted candidate, run with sh
+  run_preview() {  # $1: preview command, $2: candidate
+    local quoted="'$2'"
+    sh -c "${1//\{\}/$quoted}"
+  }
+
+  It "expands ~ in the default preview when ENHANZ_USE_ABBREV=true"
+    export HOME="$TEST_DIR" ENHANZ_USE_ABBREV=true
+    preview="$(load_and_run "$NO_EZA_PATH" 'eval "args=( $ENHANZ_FILTER )"; print -r -- $args[3]')"
+    When call run_preview "$preview" '~/target'
+    The output should include "hello.txt"
+    The status should be success
+  End
+
+  It "keeps the default preview unchanged when ENHANZ_USE_ABBREV is not set"
+    When call load_and_run "$NO_EZA_PATH" 'eval "args=( $ENHANZ_FILTER )"; [[ $args[3] == $ENHANZ_PREVIEW ]]'
+    The status should be success
+  End
+
   It "respects a user-defined ENHANZ_PREVIEW"
     When call load_and_run "$PATH" 'print -r -- $ENHANZ_PREVIEW' 'cat {}'
     The output should equal "cat {}"
@@ -506,6 +525,53 @@ Describe "enhanz::cd with custom arguments (non-interactive)"
     cd /tmp
     When call enhanz::cd @
     The variable PWD should equal "$HOME"
+  End
+End
+
+# =========================================================================
+# ENHANZ_USE_ABBREV
+# =========================================================================
+
+Describe "enhanz::abbrev"
+  It "replaces a leading \$HOME with ~ only on a path boundary"
+    When call enhanz::abbrev "$HOME" "$HOME/src" "${HOME}2/src" "/usr$HOME"
+    The line 1 of output should equal "~"
+    The line 2 of output should equal "~/src"
+    The line 3 of output should equal "${HOME}2/src"
+    The line 4 of output should equal "/usr$HOME"
+  End
+End
+
+Describe "enhanz::filter with ENHANZ_USE_ABBREV"
+  candidates() { printf '%s\n' "$HOME" "$HOME/src" "/usr"; }
+
+  It "shows \$HOME as ~ to the filter"
+    ENHANZ_USE_ABBREV=true
+    export ENHANZ_FILTER="cat >&2"  # show what the filter received
+    When call eval 'candidates | enhanz::filter'
+    The line 1 of error should equal "~"
+    The line 2 of error should equal "~/src"
+    The line 3 of error should equal "/usr"
+  End
+
+  It "returns the selected path with ~ expanded back"
+    ENHANZ_USE_ABBREV=true
+    export ENHANZ_FILTER="sed -n 2p"
+    When call eval 'candidates | enhanz::filter'
+    The output should equal "$HOME/src"
+  End
+
+  It "returns ~ itself expanded back"
+    ENHANZ_USE_ABBREV=true
+    export ENHANZ_FILTER="head -1"
+    When call eval 'candidates | enhanz::filter'
+    The output should equal "$HOME"
+  End
+
+  It "keeps full paths when disabled (default)"
+    export ENHANZ_FILTER="cat >&2"
+    When call eval 'candidates | enhanz::filter'
+    The line 2 of error should equal "$HOME/src"
   End
 End
 

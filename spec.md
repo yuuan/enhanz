@@ -20,6 +20,7 @@ enhancd の代替として、zoxide の frecency データベースと fzf の�
 | `ENHANZ_PREVIEW` | eza / ls (後述) | fzf のプレビューコマンド (`{}` が候補のパス) |
 | `ENHANZ_FILTER` | fzf-tmux + `ENHANZ_PREVIEW` (後述) | fzf コマンド全体 |
 | `ENHANZ_FD_MAX_DEPTH` | `1` | サブディレクトリ列挙の深さ |
+| `ENHANZ_USE_ABBREV` | `false` | `true` で候補の `$HOME` を `~` と表示する（選択後は `$HOME` に戻す）。既定のプレビューを対応させるため、`init.sh` の読み込み前に設定する |
 | `ENHANZ_ARG_HYPHEN` | `-` | `zi` を開く引数 |
 | `ENHANZ_ARG_SINGLE_DOT` | `.` | カレントディレクトリ以下を選ぶ引数 |
 | `ENHANZ_ARG_DOUBLE_DOT` | `..` | 祖先を選ぶ引数 |
@@ -42,6 +43,8 @@ fzf-tmux --preview '<ENHANZ_PREVIEW>' --preview-window right,50% --height 35% --
 ```
 
 `ENHANZ_FILTER` を自分で設定した場合、`ENHANZ_PREVIEW` は使われない。
+
+`ENHANZ_USE_ABBREV=true` の場合、fzf は `{}` を `'~/src'` のように引用符で囲んで渡すため `~` が展開されない。そこで既定値では、プレビューの前に先頭の `~` を `$HOME` に戻す処理（POSIX sh 互換）を付け、`{}` を `"$p"` に置き換えたものを `--preview` に渡す。
 
 ## 引数ディスパッチ
 
@@ -94,6 +97,7 @@ alias cd='enhanz::cd'
 
 ## 内部関数
 
+- `enhanz::abbrev` - パスの先頭の `$HOME` を `~` に置き換える（パスの区切りでのみ。`$HOME2` は対象外）
 - `enhanz::filter::available` - `ENHANZ_FILTER` の先頭のコマンドが存在するか判定
 - `enhanz::cd::ready::stdin` - パイプで渡された候補を対話的に選べるか判定
 - `enhanz::cd::mode` - 引数が `ENHANZ_ARG_*` のどれに一致するかを `REPLY` に設定
