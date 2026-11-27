@@ -8,20 +8,23 @@ enhancd の代替として、zoxide の frecency データベースと fzf の�
 
 | ツール | 用途 |
 |--------|------|
+| zsh | 実行環境（`init.sh` は zsh 専用） |
 | zoxide | frecency ベースのディレクトリ DB・cd フック |
-| fzf / fzf-tmux | インタラクティブ選択 |
+| fzf / fzf-tmux | インタラクティブ選択。既定の `ENHANZ_FILTER` は `fzf-tmux` を使うため、ない環境では `ENHANZ_FILTER` を `fzf ...` に変える（見つからなければ素の `cd` として振る舞う） |
 | eza (任意) | fzf プレビューでのディレクトリ表示。なければ `ls` で代替 |
 | fd | サブディレクトリ列挙 |
 
 ## 設定変数
 
+「読み込み前」の変数は `init.sh` を読み込むときに既定値の組み立てに使うため、`source` より前に設定する。それ以外は `cd` のたびに読むので、いつ変えてもよい。
+
 | 変数 | デフォルト | 説明 |
 |------|-----------|------|
-| `ENHANZ_PREVIEW` | eza / ls (後述) | fzf のプレビューコマンド (`{}` が候補のパス) |
-| `ENHANZ_FILTER` | fzf-tmux + `ENHANZ_PREVIEW` (後述) | fzf コマンド全体 |
+| `ENHANZ_PREVIEW` | eza / ls (後述) | fzf のプレビューコマンド (`{}` が候補のパス)。読み込み前 |
+| `ENHANZ_FILTER` | fzf-tmux + `ENHANZ_PREVIEW` (後述) | fzf コマンド全体。標準入力から候補を読み、選んだ行を標準出力に出すコマンドなら fzf 以外でもよい |
 | `ENHANZ_FD_MAX_DEPTH` | `1` | サブディレクトリ列挙の深さ |
-| `ENHANZ_USE_ABBREV` | `false` | `true` で候補の `$HOME` を `~` と表示する（選択後は `$HOME` に戻す）。既定のプレビューを対応させるため、`init.sh` の読み込み前に設定する |
-| `ENHANZ_ARG_HYPHEN` | `-` | ディレクトリスタックから選ぶ（`ENHANZ_HYPHEN_MODE` 参照）引数 |
+| `ENHANZ_USE_ABBREV` | `false` | `true` で候補の `$HOME` を `~` と表示する（選択後は `$HOME` に戻す）。既定のプレビューを `~` に対応させるため読み込み前 |
+| `ENHANZ_ARG_HYPHEN` | `-` | 直前のディレクトリへ戻るための引数（動作は `ENHANZ_HYPHEN_MODE` で選ぶ） |
 | `ENHANZ_HYPHEN_MODE` | `dirstack` | `ENHANZ_ARG_HYPHEN` の動作。`dirstack`: ディレクトリスタックから選ぶ（空なら `builtin cd -`）、`zi`: `zi` に委譲する、`builtin`: 常に `builtin cd -`。それ以外の値は警告を出して `dirstack` として扱う |
 | `ENHANZ_ARG_SINGLE_DOT` | `.` | カレントディレクトリ以下を選ぶ引数 |
 | `ENHANZ_ARG_DOUBLE_DOT` | `..` | 祖先を選ぶ引数 |
@@ -101,14 +104,34 @@ setopt auto_pushd pushd_ignore_dups
 
 ## 内部関数
 
-- `enhanz::abbrev` - パスの先頭の `$HOME` を `~` に置き換える（パスの区切りでのみ。`$HOME2` は対象外）
-- `enhanz::filter::available` - `ENHANZ_FILTER` の先頭のコマンドが存在するか判定
-- `enhanz::cd::ready::stdin` - パイプで渡された候補を対話的に選べるか判定
+メイン
+
+- `enhanz::cd` - メイン関数
 - `enhanz::cd::mode` - 引数が `ENHANZ_ARG_*` のどれに一致するかを `REPLY` に設定
 - `enhanz::cd::ready` - 対話的に動作できるか判定（「非対話時のフォールバック」参照）
+- `enhanz::cd::ready::stdin` - パイプで渡された候補を対話的に選べるか判定
+
+フィルタ
+
 - `enhanz::filter` - 候補が 2 件以上のとき `ENHANZ_FILTER` を評価して fzf を実行（0 件 / 1 件 / 空選択の扱いは「エラーハンドリング」を参照）
+- `enhanz::filter::available` - `ENHANZ_FILTER` の先頭のコマンドが存在するか判定
+- `enhanz::abbrev` - パスの先頭の `$HOME` を `~` に置き換える（パスの区切りでのみ。`$HOME2` は対象外）
+
+候補の列挙
+
+- `enhanz::list::zoxide` - zoxide リスト（カレントディレクトリを除く）の先頭に `$HOME` を追加
+- `enhanz::list::dirstack` - `$dirstack` を新しい順に列挙（カレントディレクトリと重複を除く）
 - `enhanz::list::subdirs` - 指定パス自身を先頭に出力し、続けて fd でサブディレクトリを列挙
 - `enhanz::list::parents` - カレントディレクトリの祖先を近い順に列挙（末尾 `/` 付き、`/` では何も出力しない）
-- `enhanz::list::dirstack` - `$dirstack` を新しい順に列挙（カレントディレクトリと重複を除く）
-- `enhanz::list::zoxide` - zoxide リスト（カレントディレクトリを除く）の先頭に `$HOME` を追加
-- `enhanz::cd` - メイン関数
+
+## テスト
+
+ShellSpec のテストを Docker コンテナ（alpine + zsh / fzf / fd / eza / zoxide / util-linux の `script`）で実行する。go-task と Docker が必要。
+
+```sh
+task test    # イメージをビルドしてテストを実行
+task build   # イメージのビルドのみ（Dockerfile / init.sh / spec などが変わったとき、またはイメージがないとき）
+```
+
+- `spec/enhanz_spec.sh` - テスト本体。対話的な動作は `enhanz::cd::ready` をスタブにして確かめ、端末が必要なものは `script` で疑似端末を用意して確かめる
+- `spec/spec_helper.sh` - zoxide の初期化と `init.sh` の読み込み
