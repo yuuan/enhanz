@@ -16,14 +16,14 @@ enhancd の代替として、zoxide の frecency データベースと fzf の�
 
 ## 設定変数
 
-「読み込み前」の変数は `init.sh` を読み込むときに既定値の組み立てに使うため、`source` より前に設定する。それ以外は `cd` のたびに読むので、いつ変えてもよい。
+どの変数も `cd` のたびに読むので、`init.sh` の読み込み前後どちらで設定してもよく、いつ変えてもよい（`ENHANZ_PREVIEW` の既定値だけは読み込み時に決める）。
 
 | 変数 | デフォルト | 説明 |
 |------|-----------|------|
-| `ENHANZ_PREVIEW` | eza / ls (後述) | fzf のプレビューコマンド (`{}` が候補のパス)。読み込み前 |
+| `ENHANZ_PREVIEW` | eza / ls (後述) | `ENHANZ_FILTER` の `{preview}` に入るプレビューコマンド (`{}` が候補のパス) |
 | `ENHANZ_FILTER` | fzf-tmux + `ENHANZ_PREVIEW` (後述) | fzf コマンド全体。標準入力から候補を読み、選んだ行を標準出力に出すコマンドなら fzf 以外でもよい |
 | `ENHANZ_FD_MAX_DEPTH` | `1` | サブディレクトリ列挙の深さ |
-| `ENHANZ_USE_ABBREV` | `false` | `true` で候補の `$HOME` を `~` と表示する（選択後は `$HOME` に戻す）。既定のプレビューを `~` に対応させるため読み込み前 |
+| `ENHANZ_USE_ABBREV` | `false` | `true` で候補の `$HOME` を `~` と表示する（選択後は `$HOME` に戻す）。`{preview}` のプレビューも `~` に対応させる |
 | `ENHANZ_ARG_HYPHEN` | `-` | 直前のディレクトリへ戻るための引数（動作は `ENHANZ_HYPHEN_MODE` で選ぶ） |
 | `ENHANZ_HYPHEN_MODE` | `dirstack` | `ENHANZ_ARG_HYPHEN` の動作。`dirstack`: ディレクトリスタックから選ぶ（空なら `builtin cd -`）、`zi`: `zi` に委譲する、`builtin`: 常に `builtin cd -`。それ以外の値は警告を出して `dirstack` として扱う |
 | `ENHANZ_ARG_SINGLE_DOT` | `.` | カレントディレクトリ以下を選ぶ引数 |
@@ -43,12 +43,12 @@ enhancd の代替として、zoxide の frecency データベースと fzf の�
 ### ENHANZ_FILTER デフォルト値
 
 ```
-fzf-tmux --preview '<ENHANZ_PREVIEW>' --preview-window right,50% --height 35% --reverse --ansi
+fzf-tmux --preview {preview} --preview-window right,50% --height 35% --reverse --ansi
 ```
 
-`ENHANZ_FILTER` を自分で設定した場合、`ENHANZ_PREVIEW` は使われない。
+`{preview}` は、フィルタを実行するたびに（`enhanz::filter::command`）、`ENHANZ_PREVIEW` を 1 つの引数としてクォートしたものに置き換える。自分で設定した `ENHANZ_FILTER` でも同じ。`{preview}` を含まない `ENHANZ_FILTER` はそのまま使う。
 
-`ENHANZ_USE_ABBREV=true` の場合、fzf は `{}` を `'~/src'` のように引用符で囲んで渡すため `~` が展開されない。そこで既定値では、プレビューの前に先頭の `~` を `$HOME` に戻す処理（POSIX sh 互換）を付け、`{}` を `"$p"` に置き換えたものを `--preview` に渡す。
+`ENHANZ_USE_ABBREV=true` の場合、fzf は `{}` を `'~/src'` のように引用符で囲んで渡すため `~` が展開されない。そこで置き換えの際に、プレビューの前に先頭の `~` を `$HOME` に戻す処理（POSIX sh 互換。fzf は `$SHELL` でプレビューを実行する）を付け、`{}` を `"$p"` に置き換えたものを渡す（`enhanz::preview::command`）。
 
 ## 引数ディスパッチ
 
@@ -114,6 +114,8 @@ setopt auto_pushd pushd_ignore_dups
 フィルタ
 
 - `enhanz::filter` - 候補が 2 件以上のとき `ENHANZ_FILTER` を評価して fzf を実行（0 件 / 1 件 / 空選択の扱いは「エラーハンドリング」を参照）
+- `enhanz::filter::command` - `ENHANZ_FILTER` の `{preview}` を置き換えた、実行するフィルタを `REPLY` に設定
+- `enhanz::preview::command` - `{preview}` に入るプレビューコマンド（`ENHANZ_USE_ABBREV` の `~` 展開を含む）を `REPLY` に設定
 - `enhanz::filter::available` - `ENHANZ_FILTER` の先頭のコマンドが存在するか判定
 - `enhanz::abbrev` - パスの先頭の `$HOME` を `~` に置き換える（パスの区切りでのみ。`$HOME2` は対象外）
 

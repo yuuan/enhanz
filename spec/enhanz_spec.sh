@@ -412,6 +412,57 @@ Describe "enhanz::cd + real directory (integration)"
   End
 End
 
+Describe "enhanz::filter::command"
+  # Split the resolved filter into words, as eval would
+  resolved_words() { enhanz::filter::command; eval "words=( $REPLY )"; print -rl -- "${words[@]}"; }
+
+  It "replaces {preview} in a user-defined ENHANZ_FILTER"
+    ENHANZ_FILTER="fzf --preview {preview} --height 40%"
+    ENHANZ_PREVIEW="cat {}"
+    When call resolved_words
+    The line 1 of output should equal "fzf"
+    The line 2 of output should equal "--preview"
+    The line 3 of output should equal "cat {}"
+    The line 4 of output should equal "--height"
+  End
+
+  It "keeps quotes and backslashes in ENHANZ_PREVIEW intact"
+    ENHANZ_FILTER="fzf --preview {preview}"
+    ENHANZ_PREVIEW=$'echo "it\'s" \\t {}'
+    When call resolved_words
+    The line 3 of output should equal "$ENHANZ_PREVIEW"
+  End
+
+  It "uses ENHANZ_PREVIEW changed after sourcing"
+    ENHANZ_PREVIEW="tree {}"
+    When call resolved_words
+    The line 3 of output should equal "tree {}"
+  End
+
+  It "adds ~ expansion for ENHANZ_USE_ABBREV=true in a user-defined ENHANZ_FILTER"
+    ENHANZ_FILTER="fzf --preview {preview}"
+    ENHANZ_PREVIEW="ls {}"
+    ENHANZ_USE_ABBREV=true
+    When call resolved_words
+    The line 3 of output should start with "p={}; "
+    The line 3 of output should end with 'ls "$p"'
+  End
+
+  It "leaves ENHANZ_FILTER without {preview} as is"
+    ENHANZ_FILTER="fzf --height 40%"
+    When call enhanz::filter::command
+    The variable REPLY should equal "fzf --height 40%"
+  End
+
+  It "is what enhanz::filter runs"
+    ENHANZ_FILTER='print -r -- {preview} >&2; head -1'
+    ENHANZ_PREVIEW="cat {}"
+    When call eval 'printf "%s\n" /usr /tmp | enhanz::filter'
+    The output should equal "/usr"
+    The error should equal "cat {}"
+  End
+End
+
 Describe "default preview (integration)"
   setup() {
     TEST_DIR="$(mktemp -d)"
@@ -452,8 +503,13 @@ Describe "default preview (integration)"
     The status should be success
   End
 
+  It "puts {preview} in the default ENHANZ_FILTER"
+    When call load_and_run "$NO_EZA_PATH" 'print -r -- $ENHANZ_FILTER'
+    The output should start with "fzf-tmux --preview {preview} "
+  End
+
   It "passes the preview to fzf as a single --preview argument"
-    When call load_and_run "$NO_EZA_PATH" 'eval "args=( $ENHANZ_FILTER )"; [[ $args[2] == --preview && $args[3] == $ENHANZ_PREVIEW ]]'
+    When call load_and_run "$NO_EZA_PATH" 'enhanz::filter::command; eval "args=( $REPLY )"; [[ $args[2] == --preview && $args[3] == $ENHANZ_PREVIEW ]]'
     The status should be success
   End
 
@@ -463,16 +519,16 @@ Describe "default preview (integration)"
     sh -c "${1//\{\}/$quoted}"
   }
 
-  It "expands ~ in the default preview when ENHANZ_USE_ABBREV=true"
-    export HOME="$TEST_DIR" ENHANZ_USE_ABBREV=true
-    preview="$(load_and_run "$NO_EZA_PATH" 'eval "args=( $ENHANZ_FILTER )"; print -r -- $args[3]')"
+  It "expands ~ in the default preview when ENHANZ_USE_ABBREV=true (set after sourcing)"
+    export HOME="$TEST_DIR"
+    preview="$(load_and_run "$NO_EZA_PATH" 'ENHANZ_USE_ABBREV=true; enhanz::filter::command; eval "args=( $REPLY )"; print -r -- $args[3]')"
     When call run_preview "$preview" '~/target'
     The output should include "hello.txt"
     The status should be success
   End
 
   It "keeps the default preview unchanged when ENHANZ_USE_ABBREV is not set"
-    When call load_and_run "$NO_EZA_PATH" 'eval "args=( $ENHANZ_FILTER )"; [[ $args[3] == $ENHANZ_PREVIEW ]]'
+    When call load_and_run "$NO_EZA_PATH" 'enhanz::filter::command; eval "args=( $REPLY )"; [[ $args[3] == $ENHANZ_PREVIEW ]]'
     The status should be success
   End
 

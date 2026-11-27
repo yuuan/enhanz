@@ -16,23 +16,15 @@ if [[ -z "${ENHANZ_PREVIEW-}" ]]; then
   fi
 fi
 
+# Interactive filter. {preview} is replaced with ENHANZ_PREVIEW (quoted as a
+# single argument, with ~ handling for ENHANZ_USE_ABBREV) each time it runs.
+if [[ -z "${ENHANZ_FILTER-}" ]]; then
+  ENHANZ_FILTER='fzf-tmux --preview {preview} --preview-window right,50% --height 35% --reverse --ansi'
+fi
+
 # Show $HOME as ~ in the candidates (as enhancd's ENHANCD_USE_ABBREV).
-# Set it before sourcing this file so that the default preview handles ~.
 : "${ENHANZ_USE_ABBREV:=false}"
 
-if [[ -z "${ENHANZ_FILTER-}" ]]; then
-  () {
-    local preview="$ENHANZ_PREVIEW"
-    if [[ "$ENHANZ_USE_ABBREV" == true ]]; then
-      # fzf quotes {} (e.g. '~/src'), so expand a leading ~ before previewing.
-      # Kept POSIX because fzf runs the preview with $SHELL.
-      local expand='p={}; case "$p" in "~"|"~/"*) p="$HOME${p#\~}";; esac; '
-      local quoted_p='"$p"'
-      preview="${expand}${preview//\{\}/$quoted_p}"
-    fi
-    ENHANZ_FILTER="fzf-tmux --preview ${(qq)preview} --preview-window right,50% --height 35% --reverse --ansi"
-  }
-fi
 : "${ENHANZ_FD_MAX_DEPTH:=1}"
 
 # Arguments that open the interactive selection (as enhancd's ENHANCD_ARG_*).
@@ -61,7 +53,7 @@ fi
 #   - one candidate:   output it without running the filter
 #   - empty selection: output nothing and return 0 (e.g. fzf cancelled)
 enhanz::filter() {
-  local input selected
+  local input selected REPLY
   local -a lines
   input="$(command cat)"
 
@@ -80,7 +72,8 @@ enhanz::filter() {
     input="$(enhanz::abbrev "${lines[@]}")"
   fi
 
-  selected="$(print -r -- "$input" | eval "$ENHANZ_FILTER")"
+  enhanz::filter::command
+  selected="$(print -r -- "$input" | eval "$REPLY")"
   [[ -z "$selected" ]] && return 0
 
   if [[ "$ENHANZ_USE_ABBREV" == true && ( "$selected" == "~" || "$selected" == "~/"* ) ]]; then
@@ -100,6 +93,30 @@ enhanz::abbrev() {
       print -r -- "$line"
     fi
   done
+}
+
+# Set REPLY to the preview command: ENHANZ_PREVIEW, plus expanding a leading
+# ~ when ENHANZ_USE_ABBREV=true (fzf passes {} single-quoted, e.g. '~/src',
+# so the shell would not expand it). Kept POSIX: fzf runs it with $SHELL.
+enhanz::preview::command() {
+  REPLY="$ENHANZ_PREVIEW"
+  if [[ "$ENHANZ_USE_ABBREV" == true ]]; then
+    local expand='p={}; case "$p" in "~"|"~/"*) p="$HOME${p#\~}";; esac; '
+    local quoted_p='"$p"'
+    REPLY="${expand}${REPLY//\{\}/$quoted_p}"
+  fi
+}
+
+# Set REPLY to ENHANZ_FILTER with {preview} replaced by the quoted preview
+# command, ready to be eval'd.
+enhanz::filter::command() {
+  local filter="$ENHANZ_FILTER"
+  if [[ "$filter" == *'{preview}'* ]]; then
+    enhanz::preview::command
+    local preview="${(qq)REPLY}"
+    filter="${filter//\{preview\}/$preview}"
+  fi
+  REPLY="$filter"
 }
 
 # Succeed if the command at the head of ENHANZ_FILTER can be run.
