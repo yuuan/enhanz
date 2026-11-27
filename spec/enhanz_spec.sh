@@ -93,10 +93,24 @@ Describe "enhanz::cd dispatch"
   End
 
   Describe "with '-'"
-    zi() { builtin cd "$HOME"; }
-    It "delegates to zi"
+    It "goes back to OLDPWD when the directory stack is empty"
+      cd /usr; cd /tmp
       When call enhanz::cd -
-      The variable PWD should equal "$HOME"
+      The variable PWD should equal "/usr"
+    End
+
+    It "selects from the directory stack when it is not empty"
+      cd /usr; pushd -q /tmp; pushd -q /usr/local
+      export ENHANZ_FILTER="sed -n 2p"  # stack: /tmp, /usr -> pick /usr
+      When call enhanz::cd -
+      The variable PWD should equal "/usr"
+    End
+
+    It "moves to a single stack entry without the filter"
+      cd /usr; pushd -q /tmp
+      export ENHANZ_FILTER="false"
+      When call enhanz::cd -
+      The variable PWD should equal "/usr"
     End
   End
 
@@ -158,8 +172,10 @@ Describe "enhanz::cd dispatch"
     End
 
     It "still treats a lone '-' as enhanz's own argument"
+      cd /usr; pushd -q /tmp; pushd -q /usr/local
+      export ENHANZ_FILTER="false"  # cancel: stays if the selection is opened
       When call enhanz::cd -
-      The output should include "zi-was-called"
+      The variable PWD should equal "/usr/local"
     End
   End
 
@@ -300,6 +316,23 @@ Describe "enhanz::cd .. (integration)"
     The error should equal "no entry"
     The status should be failure
     The variable PWD should equal "/"
+  End
+End
+
+Describe "enhanz::list::dirstack"
+  It "lists the stack most recent first, without \$PWD and duplicates"
+    cd /usr; pushd -q /tmp; pushd -q /usr; pushd -q /usr/local; pushd -q /usr
+    # PWD=/usr, dirstack=(/usr/local /usr /tmp /usr)
+    When call enhanz::list::dirstack
+    The line 1 of output should equal "/usr/local"
+    The line 2 of output should equal "/tmp"
+    The lines of output should equal 2
+  End
+
+  It "outputs nothing when the stack is empty"
+    When call enhanz::list::dirstack
+    The output should equal ""
+    The status should be success
   End
 End
 
@@ -474,18 +507,19 @@ Describe "enhanz::cd with custom arguments"
     The variable PWD should equal "/usr/local/bin"
   End
 
-  It "calls zi with ENHANZ_ARG_HYPHEN"
+  It "selects from the directory stack with ENHANZ_ARG_HYPHEN"
     ENHANZ_ARG_HYPHEN=","
+    pushd -q /tmp
     When call enhanz::cd ,
-    The output should equal "zi-was-called"
+    The variable PWD should equal "/usr/local/bin"
   End
 
   It "lets '-' go back to OLDPWD when ENHANZ_ARG_HYPHEN is changed"
     ENHANZ_ARG_HYPHEN=","
-    cd /tmp
+    pushd -q /usr  # stack: /usr/local/bin
+    cd /tmp        # OLDPWD: /usr
     When call enhanz::cd -
-    The output should not include "zi-was-called"
-    The variable PWD should equal "/usr/local/bin"
+    The variable PWD should equal "/usr"
   End
 
   It "opens the home selection with ENHANZ_ARG_HOME"
@@ -720,6 +754,12 @@ Describe "enhanz::cd in a terminal (integration, via script(1))"
   It "selects from piped candidates in an interactive terminal session"
     When call run_in_tty "$init; printf '%s\\n' /usr /tmp | enhanz::cd; print -r -- \"PWD=\$PWD;\""
     The output should include "PWD=/tmp;"
+  End
+
+  It "selects a recent directory with '-' under AUTO_PUSHD"
+    When call run_in_tty "$init; setopt auto_pushd; cd /usr; cd /tmp; cd /usr/local; enhanz::cd -; print -r -- \"PWD=\$PWD;\""
+    # stack (most recent first): /tmp, /usr, /usr/local/bin -> 2nd is /usr
+    The output should include "PWD=/usr;"
   End
 
   It "acts as plain cd when the filter command is missing"

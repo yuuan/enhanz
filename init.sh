@@ -137,6 +137,14 @@ enhanz::list::parents() {
   done
 }
 
+# List the directory stack, most recent first, without $PWD and duplicates.
+enhanz::list::dirstack() {
+  local -aU dirs=("${dirstack[@]}")
+  dirs=("${(@)dirs:#${(b)PWD}}")
+  (( ${#dirs} )) && print -rl -- "${dirs[@]}"
+  return 0
+}
+
 # List zoxide entries with $HOME prepended.
 # The current directory is excluded, as enhancd does for its history.
 enhanz::list::zoxide() {
@@ -210,9 +218,14 @@ enhanz::cd() {
 
   case "$mode" in
     hyphen)
-      # Delegate to zoxide interactive
-      zi
-      return
+      # Directory stack (pushd / AUTO_PUSHD) if any, otherwise back to OLDPWD
+      local stack
+      stack="$(enhanz::list::dirstack)"
+      if [[ -z "$stack" ]]; then
+        builtin cd -
+        return
+      fi
+      dest="$(print -r -- "$stack" | enhanz::filter)" || return
       ;;
     single_dot)
       # Current directory itself + its subdirectories
