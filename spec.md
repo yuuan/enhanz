@@ -51,6 +51,16 @@ fzf-tmux --preview '<ENHANZ_PREVIEW>' --preview-window right,50% --height 35% --
 | 存在するディレクトリ | `builtin cd` で直接移動 |
 | その他 | `zi` にそのまま渡す |
 
+## 非対話時のフォールバック
+
+次の条件をすべて満たすときだけ上記の対話的な動作をする。1 つでも満たさなければ、引数をそのまま `builtin cd` に渡す（素の `cd` として振る舞う）。
+
+- 対話シェルである (`[[ -o interactive ]]`)
+- 標準入力と標準出力が端末である (`-t 0 && -t 1`)。`$(cd ..; pwd)` のように出力をキャプチャしている場合は満たさない
+- `ENHANZ_FILTER` の先頭のコマンドが存在する
+
+フォールバック時は、引数なしで `$HOME`、`-` で `$OLDPWD`、`..` で親ディレクトリへ移動し、存在しないパスは `zi` に渡さず `cd` のエラーで終了ステータス 1 になる。
+
 ## エラーハンドリング
 
 - fzf キャンセル (Escape / Ctrl-C): サイレント no-op（移動せず、終了ステータス 0。enhancd と同じ）
@@ -72,6 +82,8 @@ alias cd='enhanz::cd'
 
 ## 内部関数
 
+- `enhanz::filter::available` - `ENHANZ_FILTER` の先頭のコマンドが存在するか判定
+- `enhanz::cd::ready` - 対話的に動作できるか判定（「非対話時のフォールバック」参照）
 - `enhanz::filter` - 候補が 2 件以上のとき `ENHANZ_FILTER` を評価して fzf を実行（0 件 / 1 件 / 空選択の扱いは「エラーハンドリング」を参照）
 - `enhanz::list::subdirs` - 指定パス自身を先頭に出力し、続けて fd でサブディレクトリを列挙
 - `enhanz::list::parents` - カレントディレクトリの祖先を近い順に列挙（末尾 `/` 付き、`/` では何も出力しない）

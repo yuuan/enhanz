@@ -49,6 +49,19 @@ enhanz::filter() {
   return 0
 }
 
+# Succeed if the command at the head of ENHANZ_FILTER can be run.
+enhanz::filter::available() {
+  local cmd="${(Q)${(z)ENHANZ_FILTER}[1]}"
+  [[ -n "$cmd" ]] && whence -- "$cmd" >/dev/null
+}
+
+# Succeed if enhanz can interact with the user via the filter:
+# an interactive shell whose stdin/stdout are terminals, with the filter
+# command available. Otherwise enhanz::cd behaves as plain builtin cd.
+enhanz::cd::ready() {
+  [[ -o interactive ]] && [[ -t 0 && -t 1 ]] && enhanz::filter::available
+}
+
 # List the given path itself, followed by its subdirectories using fd.
 # Usage: enhanz::list::subdirs /some/path
 enhanz::list::subdirs() {
@@ -83,6 +96,12 @@ enhanz::list::zoxide() {
 
 enhanz::cd() {
   local dest
+
+  # Not interactive (scripts, $(...), pipes) or no filter: act as plain cd
+  if ! enhanz::cd::ready; then
+    builtin cd "$@"
+    return
+  fi
 
   case "${1-}" in
     "")

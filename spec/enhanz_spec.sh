@@ -72,6 +72,8 @@ End
 Describe "enhanz::cd dispatch"
   # Stubs for zoxide & filter used in most specs
   setup() {
+    # Pretend to be an interactive terminal session with fzf available
+    enhanz::cd::ready() { return 0; }
     zoxide() {
       if [[ "$1" == "query" && "$2" == "--list" ]]; then
         printf '/tmp/z1\n/tmp/z2\n'
@@ -239,6 +241,9 @@ Describe "enhanz::list::parents"
 End
 
 Describe "enhanz::cd .. (integration)"
+  ready() { enhanz::cd::ready() { return 0; }; }
+  Before "ready"
+
   It "moves to the selected ancestor"
     cd /usr/local/bin
     export ENHANZ_FILTER="sed -n 2p"  # pick /usr/
@@ -326,5 +331,100 @@ Describe "default preview (integration)"
   It "respects a user-defined ENHANZ_PREVIEW"
     When call load_and_run "$PATH" 'print -r -- $ENHANZ_PREVIEW' 'cat {}'
     The output should equal "cat {}"
+  End
+End
+
+# =========================================================================
+# Plain cd fallback (non-interactive / no filter)
+# =========================================================================
+
+Describe "enhanz::filter::available"
+  It "succeeds when the filter command exists"
+    export ENHANZ_FILTER="cat -n"
+    When call enhanz::filter::available
+    The status should be success
+  End
+
+  It "fails when the filter command does not exist"
+    export ENHANZ_FILTER="no-such-filter-xyz --height 35%"
+    When call enhanz::filter::available
+    The status should be failure
+  End
+
+  It "fails when ENHANZ_FILTER is empty"
+    export ENHANZ_FILTER=""
+    When call enhanz::filter::available
+    The status should be failure
+  End
+End
+
+Describe "enhanz::cd::ready"
+  It "fails in a non-interactive shell (like this test runner)"
+    export ENHANZ_FILTER=cat
+    When call enhanz::cd::ready
+    The status should be failure
+  End
+End
+
+Describe "enhanz::cd as plain cd (non-interactive)"
+  setup() {
+    export ENHANZ_FILTER="false"  # would cancel if it were called
+    zi() { echo "zi-was-called"; }
+  }
+  Before "setup"
+
+  It "moves to \$HOME with no arguments"
+    cd /tmp
+    When call enhanz::cd
+    The variable PWD should equal "$HOME"
+  End
+
+  It "moves to the parent with '..'"
+    cd /usr/local/bin
+    When call enhanz::cd ..
+    The variable PWD should equal "/usr/local"
+  End
+
+  It "stays with '.'"
+    cd /usr/local
+    When call enhanz::cd .
+    The variable PWD should equal "/usr/local"
+  End
+
+  It "goes back to OLDPWD with '-'"
+    cd /usr/local
+    cd /tmp
+    When call enhanz::cd -
+    The variable PWD should equal "/usr/local"
+  End
+
+  It "fails like cd for a non-existing path instead of calling zi"
+    When call enhanz::cd nonexistent_xyz_path
+    The output should not include "zi-was-called"
+    The error should include "nonexistent_xyz_path"
+    The status should be failure
+  End
+End
+
+Describe "enhanz::cd in a terminal (integration, via script(1))"
+  # Run a snippet in an interactive zsh attached to a pseudo terminal
+  run_in_tty() {
+    script -qec "zsh -fic ${(qq)1}" /dev/null
+  }
+  init="source ${(qq)SHELLSPEC_PROJECT_ROOT}/init.sh; ENHANZ_FILTER='sed -n 2p'; cd /usr/local/bin"
+
+  It "uses the filter in an interactive terminal session"
+    When call run_in_tty "$init; enhanz::cd ..; print -r -- \"PWD=\$PWD;\""
+    The output should include "PWD=/usr;"
+  End
+
+  It "acts as plain cd when stdout is captured"
+    When call run_in_tty "$init; print -r -- \"PWD=\$(enhanz::cd ..; pwd);\""
+    The output should include "PWD=/usr/local;"
+  End
+
+  It "acts as plain cd when the filter command is missing"
+    When call run_in_tty "$init; ENHANZ_FILTER=no-such-filter-xyz; enhanz::cd ..; print -r -- \"PWD=\$PWD;\""
+    The output should include "PWD=/usr/local;"
   End
 End

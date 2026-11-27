@@ -8,7 +8,8 @@ RUN apk add --no-cache \
     eza \
     git \
     make \
-    curl
+    curl \
+    util-linux-misc
 
 # zoxide (musl binary from GitHub release)
 RUN ARCH="$(uname -m)" && \
