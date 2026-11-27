@@ -27,15 +27,45 @@ Describe "enhanz::list::zoxide"
 End
 
 Describe "enhanz::filter"
-  It "passes stdin through when ENHANZ_FILTER=cat"
-    export ENHANZ_FILTER=cat
+  It "runs ENHANZ_FILTER when there are multiple candidates"
+    export ENHANZ_FILTER="tail -1"
     Data
       #|/projects/foo
       #|/projects/bar
     End
     When call enhanz::filter
-    The first line of output should equal "/projects/foo"
-    The second line of output should equal "/projects/bar"
+    The output should equal "/projects/bar"
+    The status should be success
+  End
+
+  It "returns a single candidate without running ENHANZ_FILTER"
+    export ENHANZ_FILTER="echo filter-was-called"
+    Data
+      #|/projects/only
+    End
+    When call enhanz::filter
+    The output should equal "/projects/only"
+    The status should be success
+  End
+
+  It "reports 'no entry' and fails when there are no candidates"
+    export ENHANZ_FILTER="echo filter-was-called"
+    Data ""
+    When call enhanz::filter
+    The output should equal ""
+    The error should equal "no entry"
+    The status should be failure
+  End
+
+  It "outputs nothing and succeeds when the selection is empty"
+    export ENHANZ_FILTER="false"  # no output, non-zero exit like fzf on Esc
+    Data
+      #|/projects/foo
+      #|/projects/bar
+    End
+    When call enhanz::filter
+    The output should equal ""
+    The status should be success
   End
 End
 
@@ -72,10 +102,7 @@ Describe "enhanz::cd dispatch"
     It "lists subdirs of current dir via enhanz::list::subdirs"
       # Stub enhanz::list::subdirs to return a known dir
       enhanz::list::subdirs() { echo /tmp; }
-      export ENHANZ_FILTER=cat
-      # filter=cat returns all lines; cd takes last non-empty? No — cd gets the full output.
-      # Actually enhanz::cd does: dest="$(... | enhanz::filter)" then cd "$dest"
-      # With multiple lines, cd would fail. Use head -1 filter.
+      # Pick the first candidate, as if selected in fzf
       export ENHANZ_FILTER="head -1"
       When call enhanz::cd .
       The variable PWD should equal "/tmp"
@@ -83,8 +110,8 @@ Describe "enhanz::cd dispatch"
   End
 
   Describe "with '..'"
-    It "lists subdirs of parent dir via enhanz::list::subdirs"
-      enhanz::list::subdirs() { echo /tmp; }
+    It "lists ancestors via enhanz::list::parents"
+      enhanz::list::parents() { echo /tmp/; }
       export ENHANZ_FILTER="head -1"
       When call enhanz::cd ..
       The variable PWD should equal "/tmp"
@@ -107,11 +134,19 @@ Describe "enhanz::cd dispatch"
   End
 
   Describe "when filter returns empty"
-    It "does nothing (no-op)"
+    original_pwd="$PWD"
+
+    It "does nothing and succeeds (as enhancd)"
       export ENHANZ_FILTER="true"  # produces no output
-      original_pwd="$PWD"
       When call enhanz::cd
-      The status should be failure
+      The status should be success
+      The variable PWD should equal "$original_pwd"
+    End
+
+    It "succeeds even when the filter itself fails (e.g. fzf cancelled)"
+      export ENHANZ_FILTER="false"  # no output, non-zero exit like fzf on Esc
+      When call enhanz::cd
+      The status should be success
       The variable PWD should equal "$original_pwd"
     End
   End
@@ -174,6 +209,56 @@ Describe "enhanz::list::subdirs (integration)"
     The output should include "${TEST_DIR}/aaa"
     The output should include "${TEST_DIR}/bbb"
     The output should not include "${TEST_DIR}/bbb/ccc"
+  End
+End
+
+Describe "enhanz::list::parents"
+  It "lists ancestors nearest first, ending with /"
+    cd /usr/local/bin
+    When call enhanz::list::parents
+    The line 1 of output should equal "/usr/local/"
+    The line 2 of output should equal "/usr/"
+    The line 3 of output should equal "/"
+    The lines of output should equal 3
+  End
+
+  It "uses the logical PWD rather than the resolved symlink target"
+    TEST_DIR="$(mktemp -d)"
+    mkdir -p "$TEST_DIR/real/sub"
+    ln -s "$TEST_DIR/real/sub" "$TEST_DIR/link"
+    cd "$TEST_DIR/link"
+    When call enhanz::list::parents
+    The first line of output should equal "${TEST_DIR}/"
+  End
+
+  It "outputs nothing at the root directory"
+    cd /
+    When call enhanz::list::parents
+    The output should equal ""
+  End
+End
+
+Describe "enhanz::cd .. (integration)"
+  It "moves to the selected ancestor"
+    cd /usr/local/bin
+    export ENHANZ_FILTER="sed -n 2p"  # pick /usr/
+    When call enhanz::cd ..
+    The variable PWD should equal "/usr"
+  End
+
+  It "moves to the only ancestor without running the filter"
+    cd /usr
+    export ENHANZ_FILTER="false"  # would cancel if it were called
+    When call enhanz::cd ..
+    The variable PWD should equal "/"
+  End
+
+  It "reports 'no entry' and fails at the root directory"
+    cd /
+    When call enhanz::cd ..
+    The error should equal "no entry"
+    The status should be failure
+    The variable PWD should equal "/"
   End
 End
 

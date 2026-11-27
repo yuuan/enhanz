@@ -33,15 +33,17 @@ fzf-tmux --preview 'eza -alF --tree --level 1 --group-directories-first --git-ig
 | (なし) | zoxide リスト（先頭に `$HOME`）→ fzf → cd |
 | `-` | `zi` に委譲（zoxide インタラクティブ） |
 | `.` | カレントディレクトリ自身（先頭）+ そのサブディレクトリ → fzf → cd |
-| `..` | 親ディレクトリ自身（先頭）+ そのサブディレクトリ → fzf → cd |
+| `..` | カレントディレクトリの祖先（直上の親が先頭、`/` まで）→ fzf → cd（enhancd / zsh-bd 方式） |
 | `~` / `$HOME` | ホームディレクトリ自身（先頭）+ そのサブディレクトリ → fzf → cd |
 | 存在するディレクトリ | `builtin cd` で直接移動 |
 | その他 | `zi` にそのまま渡す |
 
 ## エラーハンドリング
 
-- fzf キャンセル (Escape / Ctrl-C): サイレント no-op（何もしない）
-- fzf 選択結果が空: 何もしない
+- fzf キャンセル (Escape / Ctrl-C): サイレント no-op（移動せず、終了ステータス 0。enhancd と同じ）
+- fzf 選択結果が空: 同上
+- 候補が 0 件: stderr に `no entry` を出力し、fzf を起動せず終了ステータス 1（例: `/` で `cd ..`）
+- 候補が 1 件: fzf を起動せず、その候補へ直接移動する
 - `builtin cd` 失敗: cd のエラーメッセージがそのまま表示される
 
 ## 使用方法
@@ -57,7 +59,8 @@ alias cd='enhanz::cd'
 
 ## 内部関数
 
-- `enhanz::filter` - `ENHANZ_FILTER` を評価して fzf を実行
+- `enhanz::filter` - 候補が 2 件以上のとき `ENHANZ_FILTER` を評価して fzf を実行（0 件 / 1 件 / 空選択の扱いは「エラーハンドリング」を参照）
 - `enhanz::list::subdirs` - 指定パス自身を先頭に出力し、続けて fd でサブディレクトリを列挙
+- `enhanz::list::parents` - カレントディレクトリの祖先を近い順に列挙（末尾 `/` 付き、`/` では何も出力しない）
 - `enhanz::list::zoxide` - zoxide リストの先頭に `$HOME` を追加
 - `enhanz::cd` - メイン関数

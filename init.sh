@@ -13,8 +13,29 @@
 
 # Run the filter command defined in ENHANZ_FILTER.
 # Reads candidates from stdin; outputs the selected line to stdout.
+# Behaves like enhancd's __enhancd::filter::interactive:
+#   - no candidates:   print "no entry" to stderr and return 1
+#   - one candidate:   output it without running the filter
+#   - empty selection: output nothing and return 0 (e.g. fzf cancelled)
 enhanz::filter() {
-  eval "$ENHANZ_FILTER"
+  local input selected
+  local -a lines
+  input="$(command cat)"
+
+  if [[ -z "$input" ]]; then
+    echo "no entry" >&2
+    return 1
+  fi
+
+  lines=("${(@f)input}")
+  if (( ${#lines} == 1 )); then
+    print -r -- "$input"
+    return 0
+  fi
+
+  selected="$(print -r -- "$input" | eval "$ENHANZ_FILTER")"
+  [[ -n "$selected" ]] && print -r -- "$selected"
+  return 0
 }
 
 # List the given path itself, followed by its subdirectories using fd.
@@ -28,6 +49,17 @@ enhanz::list::subdirs() {
   fd --type d --max-depth "${ENHANZ_FD_MAX_DEPTH}" . "$base"
 }
 
+# List ancestors of the current directory, nearest first (like zsh-bd).
+# Each entry carries a trailing slash, matching enhanz::list::subdirs.
+# Outputs nothing at the root directory.
+enhanz::list::parents() {
+  local dir="$PWD"
+  while [[ "$dir" != / ]]; do
+    dir="${dir:h}"
+    echo "${dir%/}/"
+  done
+}
+
 # List zoxide entries with $HOME prepended.
 enhanz::list::zoxide() {
   echo "$HOME"
@@ -39,34 +71,29 @@ enhanz::list::zoxide() {
 # ---------------------------------------------------------------------------
 
 enhanz::cd() {
+  local dest
+
   case "${1-}" in
     "")
       # No args: zoxide list (with ~ at top) -> fzf -> cd
-      local dest
-      dest="$(enhanz::list::zoxide | enhanz::filter)"
-      [[ -n "$dest" ]] && builtin cd "$dest"
+      dest="$(enhanz::list::zoxide | enhanz::filter)" || return
       ;;
     -)
       # Dash: delegate to zoxide interactive
       zi
+      return
       ;;
     .)
-      # Dot: subdirectories of current directory
-      local dest
-      dest="$(enhanz::list::subdirs . | enhanz::filter)"
-      [[ -n "$dest" ]] && builtin cd "$dest"
+      # Dot: current directory itself + its subdirectories
+      dest="$(enhanz::list::subdirs . | enhanz::filter)" || return
       ;;
     ..)
-      # Double dot: subdirectories of parent directory
-      local dest
-      dest="$(enhanz::list::subdirs .. | enhanz::filter)"
-      [[ -n "$dest" ]] && builtin cd "$dest"
+      # Double dot: ancestors of the current directory (nearest first)
+      dest="$(enhanz::list::parents | enhanz::filter)" || return
       ;;
     ~|"$HOME")
-      # Home: subdirectories of home
-      local dest
-      dest="$(enhanz::list::subdirs "$HOME" | enhanz::filter)"
-      [[ -n "$dest" ]] && builtin cd "$dest"
+      # Home: home itself + its subdirectories
+      dest="$(enhanz::list::subdirs "$HOME" | enhanz::filter)" || return
       ;;
     *)
       if [[ -d "$1" ]]; then
@@ -76,6 +103,11 @@ enhanz::cd() {
         # Anything else: let zoxide handle it
         zi "$1"
       fi
+      return
       ;;
   esac
+
+  # Cancelled or empty selection: silent no-op that still succeeds (as enhancd)
+  [[ -z "$dest" ]] && return 0
+  builtin cd "$dest"
 }
