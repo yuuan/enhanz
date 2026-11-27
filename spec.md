@@ -52,6 +52,7 @@ fzf-tmux --preview '<ENHANZ_PREVIEW>' --preview-window right,50% --height 35% --
 | 入力 | 動作 |
 |------|------|
 | (なし) | zoxide リスト（先頭に `$HOME`、カレントディレクトリは除外）→ fzf → cd |
+| (なし) + 標準入力がパイプ | 標準入力の各行を候補にする → fzf → cd（例: `ghq list -p \| cd`） |
 | `-` | `zi` に委譲（zoxide インタラクティブ） |
 | `.` | カレントディレクトリ自身（先頭）+ そのサブディレクトリ → fzf → cd |
 | `..` | カレントディレクトリの祖先（直上の親が先頭、`/` まで）→ fzf → cd（enhancd / zsh-bd 方式） |
@@ -69,6 +70,8 @@ fzf-tmux --preview '<ENHANZ_PREVIEW>' --preview-window right,50% --height 35% --
 - `ENHANZ_FILTER` の先頭のコマンドが存在する
 
 フォールバック時は、`ENHANZ_ARG_*` に一致する引数を本来の意味（`-` / `.` / `..` / `$HOME`）に読み替える。また、引数なしで `$HOME`、`-` で `$OLDPWD`、`..` で親ディレクトリへ移動し、存在しないパスは `zi` に渡さず `cd` のエラーで終了ステータス 1 になる。
+
+パイプで候補を渡す場合は、標準入力の代わりに「標準入力がパイプである」を条件とする（fzf は `/dev/tty` からキー入力を読む）。条件を満たさなければ標準入力は無視し、素の `cd` と同じく `$HOME` へ移動する。引数がある場合も標準入力は無視する。
 
 ## エラーハンドリング
 
@@ -92,6 +95,7 @@ alias cd='enhanz::cd'
 ## 内部関数
 
 - `enhanz::filter::available` - `ENHANZ_FILTER` の先頭のコマンドが存在するか判定
+- `enhanz::cd::ready::stdin` - パイプで渡された候補を対話的に選べるか判定
 - `enhanz::cd::mode` - 引数が `ENHANZ_ARG_*` のどれに一致するかを `REPLY` に設定
 - `enhanz::cd::ready` - 対話的に動作できるか判定（「非対話時のフォールバック」参照）
 - `enhanz::filter` - 候補が 2 件以上のとき `ENHANZ_FILTER` を評価して fzf を実行（0 件 / 1 件 / 空選択の扱いは「エラーハンドリング」を参照）

@@ -510,6 +510,59 @@ Describe "enhanz::cd with custom arguments (non-interactive)"
 End
 
 # =========================================================================
+# Candidates from stdin (e.g. ghq list -p | cd)
+# =========================================================================
+
+Describe "enhanz::cd with candidates piped into stdin"
+  setup() {
+    enhanz::cd::ready() { return 0; }
+    enhanz::cd::ready::stdin() { return 0; }
+    cd /usr/local/bin
+  }
+  Before "setup"
+
+  # zsh runs the last element of a pipeline in the current shell,
+  # so the cd is visible in $PWD afterwards
+  pipe_into_cd() {
+    printf '%s\n' "$@" | enhanz::cd
+    print -r -- "PWD=$PWD"
+  }
+
+  It "selects from the piped candidates"
+    export ENHANZ_FILTER="sed -n 2p"
+    When call pipe_into_cd /usr /tmp
+    The output should equal "PWD=/tmp"
+  End
+
+  It "moves to a single piped candidate without the filter"
+    export ENHANZ_FILTER="false"
+    When call pipe_into_cd /usr
+    The output should equal "PWD=/usr"
+  End
+
+  It "does nothing and succeeds when the selection is cancelled"
+    export ENHANZ_FILTER="false"
+    When call pipe_into_cd /usr /tmp
+    The output should equal "PWD=/usr/local/bin"
+    The status should be success
+  End
+
+  It "ignores stdin when an argument is given"
+    export ENHANZ_FILTER="false"
+    pipe_with_arg() { echo /tmp | enhanz::cd /usr; print -r -- "PWD=$PWD"; }
+    When call pipe_with_arg
+    The output should equal "PWD=/usr"
+  End
+
+  It "acts as plain cd (to \$HOME) when it cannot interact"
+    enhanz::cd::ready() { return 1; }
+    enhanz::cd::ready::stdin() { return 1; }
+    When call pipe_into_cd /usr /tmp
+    The output should equal "PWD=$HOME"
+  End
+End
+
+# =========================================================================
 # Plain cd fallback (non-interactive / no filter)
 # =========================================================================
 
@@ -596,6 +649,11 @@ Describe "enhanz::cd in a terminal (integration, via script(1))"
   It "acts as plain cd when stdout is captured"
     When call run_in_tty "$init; print -r -- \"PWD=\$(enhanz::cd ..; pwd);\""
     The output should include "PWD=/usr/local;"
+  End
+
+  It "selects from piped candidates in an interactive terminal session"
+    When call run_in_tty "$init; printf '%s\\n' /usr /tmp | enhanz::cd; print -r -- \"PWD=\$PWD;\""
+    The output should include "PWD=/tmp;"
   End
 
   It "acts as plain cd when the filter command is missing"

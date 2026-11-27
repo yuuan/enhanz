@@ -71,6 +71,12 @@ enhanz::cd::ready() {
   [[ -o interactive ]] && [[ -t 0 && -t 1 ]] && enhanz::filter::available
 }
 
+# Like enhanz::cd::ready, but for candidates piped into stdin
+# (e.g. `ghq list -p | cd`). The filter reads keys from /dev/tty.
+enhanz::cd::ready::stdin() {
+  [[ -o interactive ]] && [[ -p /dev/stdin && -t 1 ]] && enhanz::filter::available
+}
+
 # List the given path itself, followed by its subdirectories using fd.
 # Usage: enhanz::list::subdirs /some/path
 enhanz::list::subdirs() {
@@ -129,6 +135,15 @@ enhanz::cd() {
   # Two-argument form (cd old new): builtin cd
   if (( $# > 1 )); then
     builtin cd "$@"
+    return
+  fi
+
+  # Candidates piped in with no arguments (e.g. `ghq list -p | cd`, as
+  # enhancd). Otherwise stdin is ignored, as builtin cd does.
+  if (( $# == 0 )) && [[ -p /dev/stdin ]] && enhanz::cd::ready::stdin; then
+    dest="$(enhanz::filter)" || return
+    [[ -z "$dest" ]] && return 0
+    builtin cd "$dest"
     return
   fi
 
