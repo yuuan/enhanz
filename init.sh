@@ -85,9 +85,10 @@ enhanz::list::parents() {
 }
 
 # List zoxide entries with $HOME prepended.
+# The current directory is excluded, as enhancd does for its history.
 enhanz::list::zoxide() {
   echo "$HOME"
-  zoxide query --list
+  zoxide query --list --exclude "$PWD"
 }
 
 # ---------------------------------------------------------------------------

@@ -43,7 +43,7 @@ fzf-tmux --preview '<ENHANZ_PREVIEW>' --preview-window right,50% --height 35% --
 
 | 入力 | 動作 |
 |------|------|
-| (なし) | zoxide リスト（先頭に `$HOME`）→ fzf → cd |
+| (なし) | zoxide リスト（先頭に `$HOME`、カレントディレクトリは除外）→ fzf → cd |
 | `-` | `zi` に委譲（zoxide インタラクティブ） |
 | `.` | カレントディレクトリ自身（先頭）+ そのサブディレクトリ → fzf → cd |
 | `..` | カレントディレクトリの祖先（直上の親が先頭、`/` まで）→ fzf → cd（enhancd / zsh-bd 方式） |
@@ -88,5 +88,5 @@ alias cd='enhanz::cd'
 - `enhanz::filter` - 候補が 2 件以上のとき `ENHANZ_FILTER` を評価して fzf を実行（0 件 / 1 件 / 空選択の扱いは「エラーハンドリング」を参照）
 - `enhanz::list::subdirs` - 指定パス自身を先頭に出力し、続けて fd でサブディレクトリを列挙
 - `enhanz::list::parents` - カレントディレクトリの祖先を近い順に列挙（末尾 `/` 付き、`/` では何も出力しない）
-- `enhanz::list::zoxide` - zoxide リストの先頭に `$HOME` を追加
+- `enhanz::list::zoxide` - zoxide リスト（カレントディレクトリを除く）の先頭に `$HOME` を追加
 - `enhanz::cd` - メイン関数

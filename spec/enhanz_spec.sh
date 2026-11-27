@@ -303,6 +303,33 @@ Describe "enhanz::cd .. (integration)"
   End
 End
 
+Describe "enhanz::list::zoxide (integration)"
+  setup() {
+    TEST_DIR="$(mktemp -d)"
+    export _ZO_DATA_DIR="$TEST_DIR/zoxide"
+    mkdir -p "$_ZO_DATA_DIR" "$TEST_DIR/one" "$TEST_DIR/two"
+    zoxide add "$TEST_DIR/one" "$TEST_DIR/two"
+  }
+  cleanup() {
+    rm -rf "$TEST_DIR"
+  }
+  Before "setup"
+  After "cleanup"
+
+  It "lists zoxide entries"
+    When call enhanz::list::zoxide
+    The output should include "$TEST_DIR/one"
+    The output should include "$TEST_DIR/two"
+  End
+
+  It "excludes the current directory"
+    cd "$TEST_DIR/one"
+    When call enhanz::list::zoxide
+    The output should not include "$TEST_DIR/one"
+    The output should include "$TEST_DIR/two"
+  End
+End
+
 Describe "enhanz::cd + real directory (integration)"
   setup() {
     TEST_DIR="$(mktemp -d)"
