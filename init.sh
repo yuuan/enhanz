@@ -97,6 +97,13 @@ enhanz::list::zoxide() {
 enhanz::cd() {
   local dest
 
+  # cd options (-P, -L, -q, -s, --, -<n>), dir stack entries (+<n>) and the
+  # two-argument form (cd old new) are for builtin cd (as enhancd)
+  if (( $# > 1 )) || [[ "${1-}" == -?* || "${1-}" == +<-> ]]; then
+    builtin cd "$@"
+    return
+  fi
+
   # Not interactive (scripts, $(...), pipes) or no filter: act as plain cd
   if ! enhanz::cd::ready; then
     builtin cd "$@"

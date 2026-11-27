@@ -127,6 +127,42 @@ Describe "enhanz::cd dispatch"
     End
   End
 
+  Describe "with builtin cd options or multiple arguments"
+    zi() { echo "zi-was-called"; }
+
+    It "passes -P to builtin cd"
+      When call enhanz::cd -P /tmp
+      The output should not include "zi-was-called"
+      The variable PWD should equal "/tmp"
+    End
+
+    It "passes -- to builtin cd"
+      When call enhanz::cd -- /usr
+      The output should not include "zi-was-called"
+      The variable PWD should equal "/usr"
+    End
+
+    It "passes a dir stack entry (+N) to builtin cd"
+      cd /usr; pushd -q /tmp
+      When call enhanz::cd +1
+      The output should not include "zi-was-called"
+      The variable PWD should equal "/usr"
+    End
+
+    It "supports zsh's two-argument form (cd old new)"
+      mkdir -p /tmp/enhanz-a/x /tmp/enhanz-b/x
+      cd /tmp/enhanz-a/x
+      When call enhanz::cd enhanz-a enhanz-b
+      The output should not include "zi-was-called"
+      The variable PWD should equal "/tmp/enhanz-b/x"
+    End
+
+    It "still treats a lone '-' as enhanz's own argument"
+      When call enhanz::cd -
+      The output should include "zi-was-called"
+    End
+  End
+
   Describe "with a non-existing path"
     zi() { : ; }  # no-op stub
     It "delegates to zi"

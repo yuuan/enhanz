@@ -48,6 +48,7 @@ fzf-tmux --preview '<ENHANZ_PREVIEW>' --preview-window right,50% --height 35% --
 | `.` | カレントディレクトリ自身（先頭）+ そのサブディレクトリ → fzf → cd |
 | `..` | カレントディレクトリの祖先（直上の親が先頭、`/` まで）→ fzf → cd（enhancd / zsh-bd 方式） |
 | `~` / `$HOME` | ホームディレクトリ自身（先頭）+ そのサブディレクトリ → fzf → cd |
+| `-P` / `-L` / `--` などのオプション、`+N` / `-N`、引数 2 つ以上 | `builtin cd` にそのまま渡す |
 | 存在するディレクトリ | `builtin cd` で直接移動 |
 | その他 | `zi` にそのまま渡す |
 
