@@ -17,12 +17,14 @@ enhanz::filter() {
   eval "$ENHANZ_FILTER"
 }
 
-# List subdirectories under a given path using fd.
+# List the given path itself, followed by its subdirectories using fd.
 # Usage: enhanz::list::subdirs /some/path
 enhanz::list::subdirs() {
   local base="${1:-.}"
   # Resolve to absolute path so fzf preview works correctly
   base="${base:A}"
+  # Match fd's trailing-slash format for directories (avoid "//" for root)
+  echo "${base%/}/"
   fd --type d --max-depth "${ENHANZ_FD_MAX_DEPTH}" . "$base"
 }
 

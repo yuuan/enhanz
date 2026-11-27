@@ -32,9 +32,9 @@ fzf-tmux --preview 'eza -alF --tree --level 1 --group-directories-first --git-ig
 |------|------|
 | (なし) | zoxide リスト（先頭に `$HOME`）→ fzf → cd |
 | `-` | `zi` に委譲（zoxide インタラクティブ） |
-| `.` | カレントディレクトリのサブディレクトリ → fzf → cd |
-| `..` | 親ディレクトリのサブディレクトリ → fzf → cd |
-| `~` / `$HOME` | ホームディレクトリのサブディレクトリ → fzf → cd |
+| `.` | カレントディレクトリ自身（先頭）+ そのサブディレクトリ → fzf → cd |
+| `..` | 親ディレクトリ自身（先頭）+ そのサブディレクトリ → fzf → cd |
+| `~` / `$HOME` | ホームディレクトリ自身（先頭）+ そのサブディレクトリ → fzf → cd |
 | 存在するディレクトリ | `builtin cd` で直接移動 |
 | その他 | `zi` にそのまま渡す |
 
@@ -58,6 +58,6 @@ alias cd='enhanz::cd'
 ## 内部関数
 
 - `enhanz::filter` - `ENHANZ_FILTER` を評価して fzf を実行
-- `enhanz::list::subdirs` - fd でサブディレクトリを列挙
+- `enhanz::list::subdirs` - 指定パス自身を先頭に出力し、続けて fd でサブディレクトリを列挙
 - `enhanz::list::zoxide` - zoxide リストの先頭に `$HOME` を追加
 - `enhanz::cd` - メイン関数

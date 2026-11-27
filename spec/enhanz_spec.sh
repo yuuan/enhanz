@@ -132,6 +132,31 @@ Describe "enhanz::list::subdirs (integration)"
   Before "setup"
   After "cleanup"
 
+  It "outputs the base directory itself as the first line"
+    When call enhanz::list::subdirs "$TEST_DIR"
+    The first line of output should equal "${TEST_DIR}/"
+  End
+
+  It "formats every candidate with a trailing slash"
+    lines_without_slash() { enhanz::list::subdirs "$TEST_DIR" | grep -v '/$'; }
+    When call lines_without_slash
+    The output should equal ""
+    The status should be failure  # grep finds no such line
+  End
+
+  It "does not double the slash for the root directory"
+    export ENHANZ_FD_MAX_DEPTH=0
+    When call enhanz::list::subdirs /
+    The first line of output should equal "/"
+  End
+
+  It "resolves a relative base to its absolute path"
+    cd "$TEST_DIR/bbb/ccc"
+    When call enhanz::list::subdirs ..
+    The first line of output should equal "${TEST_DIR}/bbb/"
+    The output should include "${TEST_DIR}/bbb/ccc"
+  End
+
   It "lists subdirectories using fd"
     When call enhanz::list::subdirs "$TEST_DIR"
     The output should include "${TEST_DIR}/aaa"
