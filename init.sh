@@ -4,7 +4,18 @@
 # ---------------------------------------------------------------------------
 # Config
 # ---------------------------------------------------------------------------
-: "${ENHANZ_FILTER:="fzf-tmux --preview 'eza -alF --tree --level 1 --group-directories-first --git-ignore --git --no-user --no-time --no-filesize --no-permissions --color=always {}' --preview-window right,50% --height 35% --reverse --ansi"}"
+# Preview command for fzf ({} is replaced with the candidate path).
+# Use eza when available, otherwise fall back to ls.
+if [[ -z "${ENHANZ_PREVIEW-}" ]]; then
+  if (( $+commands[eza] )); then
+    ENHANZ_PREVIEW='eza -alF --tree --level 1 --group-directories-first --git-ignore --git --no-user --no-time --no-filesize --no-permissions --color=always {}'
+  elif command ls --color=always / >/dev/null 2>&1; then
+    ENHANZ_PREVIEW='ls -alF --color=always {}'  # GNU coreutils / busybox
+  else
+    ENHANZ_PREVIEW='ls -alFG {}'  # BSD (macOS)
+  fi
+fi
+: "${ENHANZ_FILTER:="fzf-tmux --preview ${(qq)ENHANZ_PREVIEW} --preview-window right,50% --height 35% --reverse --ansi"}"
 : "${ENHANZ_FD_MAX_DEPTH:=1}"
 
 # ---------------------------------------------------------------------------

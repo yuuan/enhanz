@@ -277,3 +277,54 @@ Describe "enhanz::cd + real directory (integration)"
     The variable PWD should equal "$TEST_DIR"
   End
 End
+
+Describe "default preview (integration)"
+  setup() {
+    TEST_DIR="$(mktemp -d)"
+    # A PATH that has ls but no eza
+    NO_EZA_PATH="$TEST_DIR/bin"
+    mkdir -p "$NO_EZA_PATH" "$TEST_DIR/target"
+    touch "$TEST_DIR/target/hello.txt"
+    ln -s "$(command -v ls)" "$NO_EZA_PATH/ls"
+  }
+  cleanup() {
+    rm -rf "$TEST_DIR"
+  }
+  Before "setup"
+  After "cleanup"
+
+  # Source init.sh in a clean zsh with the given PATH, then run a snippet.
+  # Usage: load_and_run <PATH> <snippet> [ENHANZ_PREVIEW]
+  load_and_run() {
+    env -u ENHANZ_FILTER -u ENHANZ_PREVIEW \
+      ${3:+ENHANZ_PREVIEW="$3"} PATH="$1" TARGET="$TEST_DIR/target" \
+      "$(command -v zsh)" -fc 'source "$0"; eval "$1"' \
+      "$SHELLSPEC_PROJECT_ROOT/init.sh" "$2"
+  }
+
+  It "uses eza when it is available"
+    When call load_and_run "$PATH" 'print -r -- $ENHANZ_PREVIEW'
+    The output should start with "eza "
+  End
+
+  It "falls back to ls when eza is not available"
+    When call load_and_run "$NO_EZA_PATH" 'print -r -- $ENHANZ_PREVIEW'
+    The output should start with "ls -alF"
+  End
+
+  It "produces a preview command that actually runs without eza"
+    When call load_and_run "$NO_EZA_PATH" 'eval "${ENHANZ_PREVIEW//\{\}/${(q)TARGET}}"'
+    The output should include "hello.txt"
+    The status should be success
+  End
+
+  It "passes the preview to fzf as a single --preview argument"
+    When call load_and_run "$NO_EZA_PATH" 'eval "args=( $ENHANZ_FILTER )"; [[ $args[2] == --preview && $args[3] == $ENHANZ_PREVIEW ]]'
+    The status should be success
+  End
+
+  It "respects a user-defined ENHANZ_PREVIEW"
+    When call load_and_run "$PATH" 'print -r -- $ENHANZ_PREVIEW' 'cat {}'
+    The output should equal "cat {}"
+  End
+End

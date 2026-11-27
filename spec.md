@@ -10,21 +10,34 @@ enhancd の代替として、zoxide の frecency データベースと fzf の�
 |--------|------|
 | zoxide | frecency ベースのディレクトリ DB・cd フック |
 | fzf / fzf-tmux | インタラクティブ選択 |
-| eza | fzf プレビューでのディレクトリ表示 |
+| eza (任意) | fzf プレビューでのディレクトリ表示。なければ `ls` で代替 |
 | fd | サブディレクトリ列挙 |
 
 ## 設定変数
 
 | 変数 | デフォルト | 説明 |
 |------|-----------|------|
-| `ENHANZ_FILTER` | fzf-tmux + eza プレビュー (後述) | fzf コマンド全体 |
+| `ENHANZ_PREVIEW` | eza / ls (後述) | fzf のプレビューコマンド (`{}` が候補のパス) |
+| `ENHANZ_FILTER` | fzf-tmux + `ENHANZ_PREVIEW` (後述) | fzf コマンド全体 |
 | `ENHANZ_FD_MAX_DEPTH` | `1` | サブディレクトリ列挙の深さ |
+
+### ENHANZ_PREVIEW デフォルト値
+
+`init.sh` の読み込み時に、利用できるコマンドを見て決める。
+
+| 条件 | 値 |
+|------|----|
+| eza がある | `eza -alF --tree --level 1 --group-directories-first --git-ignore --git --no-user --no-time --no-filesize --no-permissions --color=always {}` |
+| eza がなく、ls が `--color` 対応 (GNU / busybox) | `ls -alF --color=always {}` |
+| それ以外 (BSD / macOS) | `ls -alFG {}` |
 
 ### ENHANZ_FILTER デフォルト値
 
 ```
-fzf-tmux --preview 'eza -alF --tree --level 1 --group-directories-first --git-ignore --git --no-user --no-time --no-filesize --no-permissions --color=always {}' --preview-window right,50% --height 35% --reverse --ansi
+fzf-tmux --preview '<ENHANZ_PREVIEW>' --preview-window right,50% --height 35% --reverse --ansi
 ```
+
+`ENHANZ_FILTER` を自分で設定した場合、`ENHANZ_PREVIEW` は使われない。
 
 ## 引数ディスパッチ
 
