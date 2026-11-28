@@ -147,16 +147,29 @@ enhanz::cd::ready::stdin() {
   [[ -o interactive ]] && [[ -p /dev/stdin && -t 1 ]] && enhanz::filter::available
 }
 
-# List the given path itself, followed by its subdirectories using fd.
+# List the given path itself, followed by its subdirectories using fd
+# (fdfind on Debian/Ubuntu), or find when neither is installed.
 # Usage: enhanz::list::subdirs /some/path
 enhanz::list::subdirs() {
   emulate -L zsh
-  local base="${1:-.}"
+  local base="${1:-.}" dir
   # Resolve to absolute path so fzf preview works correctly
   base="${base:A}"
   # Match fd's trailing-slash format for directories (avoid "//" for root)
   echo "${base%/}/"
-  fd --type d --max-depth "${ENHANZ_FD_MAX_DEPTH}" . "$base"
+  if (( $+commands[fd] )); then
+    fd --type d --max-depth "${ENHANZ_FD_MAX_DEPTH}" . "$base"
+  elif (( $+commands[fdfind] )); then
+    fdfind --type d --max-depth "${ENHANZ_FD_MAX_DEPTH}" . "$base"
+  elif (( $+commands[find] )); then
+    # Skip hidden directories as fd does (.gitignore is not supported)
+    command find "$base" -mindepth 1 -maxdepth "${ENHANZ_FD_MAX_DEPTH}" \
+      -name '.*' -prune -o -type d -print 2>/dev/null |
+      while IFS= read -r dir; do
+        print -r -- "${dir}/"
+      done
+  fi
+  return 0
 }
 
 # List ancestors of the current directory, nearest first (like zsh-bd).

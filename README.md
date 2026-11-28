@@ -38,7 +38,7 @@ That experience is not my invention. It is the one [enhancd](https://github.com/
 
 ## Getting Started
 
-enhanz needs zsh, [zoxide](https://github.com/ajeetdsouza/zoxide), [fzf](https://github.com/junegunn/fzf) and [fd](https://github.com/sharkdp/fd). [eza](https://github.com/eza-community/eza) is optional and is used for a nicer preview when installed.
+enhanz needs zsh, [zoxide](https://github.com/ajeetdsouza/zoxide), [fzf](https://github.com/junegunn/fzf) and [fd](https://github.com/sharkdp/fd). `fdfind`, the name fd is installed under on Debian and Ubuntu, works too, and without either one enhanz falls back to `find`. [eza](https://github.com/eza-community/eza) is optional and is used for a nicer preview when installed.
 
 To try it in your current shell:
 
@@ -139,7 +139,7 @@ If you'd rather keep `cd ..` as a plain "go up one level", move this feature to 
 
 ### Single-dot (`.`)
 
-The builtin `cd .` does nothing. With enhanz, it lists the current directory itself and its subdirectories, using `fd`. The depth is controlled by `ENHANZ_FD_MAX_DEPTH` (default `1`). Like `fd`, hidden directories and those ignored by `.gitignore` are skipped.
+The builtin `cd .` does nothing. With enhanz, it lists the current directory itself and its subdirectories, using `fd`. The depth is controlled by `ENHANZ_FD_MAX_DEPTH` (default `1`). Like `fd`, hidden directories and those ignored by `.gitignore` are skipped. When enhanz falls back to `find`, only hidden directories are skipped.
 
 ```console
 $ cd .

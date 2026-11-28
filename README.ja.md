@@ -38,7 +38,7 @@ enhanz は [zoxide](https://github.com/ajeetdsouza/zoxide) と [fzf](https://git
 
 ## はじめに
 
-zsh、[zoxide](https://github.com/ajeetdsouza/zoxide)、[fzf](https://github.com/junegunn/fzf)、[fd](https://github.com/sharkdp/fd) が必要です。[eza](https://github.com/eza-community/eza) は任意で、入っていればプレビューが見やすくなります。
+zsh、[zoxide](https://github.com/ajeetdsouza/zoxide)、[fzf](https://github.com/junegunn/fzf)、[fd](https://github.com/sharkdp/fd) が必要です。Debian や Ubuntu で入る `fdfind` という名前の fd も使えます。どちらもなければ `find` を使います。[eza](https://github.com/eza-community/eza) は任意で、入っていればプレビューが見やすくなります。
 
 今のシェルで試すには、次のように実行します。
 
@@ -139,7 +139,7 @@ $ cd ..
 
 ### シングルドット (`.`)
 
-組み込みの `cd .` は何もしません。enhanz では、今いるディレクトリ自身とそのサブディレクトリを `fd` で一覧にします。深さは `ENHANZ_FD_MAX_DEPTH` (既定 `1`) で変えられます。`fd` と同じく、隠しディレクトリと `.gitignore` で無視されたディレクトリは出しません。
+組み込みの `cd .` は何もしません。enhanz では、今いるディレクトリ自身とそのサブディレクトリを `fd` で一覧にします。深さは `ENHANZ_FD_MAX_DEPTH` (既定 `1`) で変えられます。`fd` と同じく、隠しディレクトリと `.gitignore` で無視されたディレクトリは出しません。`find` を使う場合は、隠しディレクトリだけを出しません。
 
 ```console
 $ cd .

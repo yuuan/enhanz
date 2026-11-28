@@ -318,6 +318,53 @@ Describe "enhanz::list::subdirs (integration)"
   End
 End
 
+Describe "enhanz::list::subdirs without fd (integration)"
+  setup() {
+    TEST_DIR="$(mktemp -d)"
+    mkdir -p "$TEST_DIR/aaa" "$TEST_DIR/bbb/ccc" "$TEST_DIR/.hidden"
+    BIN_DIR="$(mktemp -d)"
+  }
+  cleanup() {
+    rm -rf "$TEST_DIR" "$BIN_DIR"
+  }
+  Before "setup"
+  After "cleanup"
+
+  # Run enhanz::list::subdirs with only the commands in BIN_DIR on PATH
+  list_with_bin() { local PATH="$BIN_DIR"; enhanz::list::subdirs "$TEST_DIR"; }
+
+  It "uses fdfind (the Debian/Ubuntu name of fd)"
+    ln -s "$(command -v fd)" "$BIN_DIR/fdfind"
+    When call list_with_bin
+    The first line of output should equal "${TEST_DIR}/"
+    The output should include "${TEST_DIR}/aaa/"
+    The output should include "${TEST_DIR}/bbb/"
+    The output should not include "${TEST_DIR}/bbb/ccc"
+  End
+
+  It "falls back to find, skipping hidden directories as fd does"
+    ln -s "$(command -v find)" "$BIN_DIR/find"
+    When call list_with_bin
+    The first line of output should equal "${TEST_DIR}/"
+    The output should include "${TEST_DIR}/aaa/"
+    The output should include "${TEST_DIR}/bbb/"
+    The output should not include "${TEST_DIR}/bbb/ccc"
+    The output should not include ".hidden"
+  End
+
+  It "respects ENHANZ_FD_MAX_DEPTH with find"
+    ln -s "$(command -v find)" "$BIN_DIR/find"
+    export ENHANZ_FD_MAX_DEPTH=2
+    When call list_with_bin
+    The output should include "${TEST_DIR}/bbb/ccc/"
+  End
+
+  It "lists only the base directory when no command is found"
+    When call list_with_bin
+    The output should equal "${TEST_DIR}/"
+  End
+End
+
 Describe "enhanz::list::parents"
   It "lists ancestors nearest first, ending with /"
     cd /usr/local/bin
