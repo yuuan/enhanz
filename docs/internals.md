@@ -53,6 +53,8 @@ p={}; case "$p" in "~"|"~/"*) p="$HOME${p#\~}";; esac; <ENHANZ_PREVIEW の {} �
 
 ## 内部関数
 
+利用者の zsh オプション（`KSH_ARRAYS` など）で動作が変わらないよう、補助の関数は先頭で `emulate -L zsh` する。`enhanz::cd` だけは `builtin cd` が利用者の `AUTO_PUSHD` や `CHASE_LINKS` などを使えるように `emulate` せず、`setopt local_options no_ksh_arrays no_sh_glob` で必要なオプションだけを戻す。
+
 メイン
 
 - `enhanz::cd` - メイン関数

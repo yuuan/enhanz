@@ -803,6 +803,52 @@ Describe "enhanz::filter::available"
   End
 End
 
+Describe "enhanz with non-default zsh options"
+  setup() {
+    enhanz::cd::ready() { return 0; }
+    zi() { echo "zi-was-called"; }
+  }
+  Before "setup"
+
+  It "finds the filter command under KSH_ARRAYS"
+    export ENHANZ_FILTER="cat -n"
+    check() { setopt ksh_arrays; enhanz::filter::available; }
+    When call check
+    The status should be success
+  End
+
+  It "selects with the filter under KSH_ARRAYS"
+    export ENHANZ_FILTER="sed -n 2p"
+    check() { setopt ksh_arrays; cd /usr/local/bin; enhanz::cd ..; }
+    When call check
+    The variable PWD should equal "/usr"
+  End
+
+  It "picks a single candidate without the filter under KSH_ARRAYS"
+    export ENHANZ_FILTER="false"  # would cancel if it were called
+    check() { setopt ksh_arrays; cd /usr; pushd -q /tmp; enhanz::cd -; }
+    When call check
+    The variable PWD should equal "/usr"
+  End
+
+  It "passes a dir stack entry (+N) to builtin cd under SH_GLOB"
+    check() { setopt sh_glob; cd /usr; pushd -q /tmp; enhanz::cd +1; }
+    When call check
+    The output should not include "zi-was-called"
+    The variable PWD should equal "/usr"
+  End
+
+  It "keeps the user's cd options such as AUTO_PUSHD"
+    check() {
+      setopt auto_pushd ksh_arrays
+      dirs -c; cd /usr; enhanz::cd /tmp
+      print -r -- "stack=${(j: :)dirstack};"
+    }
+    When call check
+    The output should include "stack=/usr;"
+  End
+End
+
 Describe "enhanz::cd::ready"
   It "fails in a non-interactive shell (like this test runner)"
     export ENHANZ_FILTER=cat

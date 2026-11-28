@@ -45,6 +45,8 @@ fi
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+# Each helper starts with `emulate -L zsh` so that user options such as
+# KSH_ARRAYS do not change how it works.
 
 # Run the filter command defined in ENHANZ_FILTER.
 # Reads candidates from stdin; outputs the selected line to stdout.
@@ -53,6 +55,7 @@ fi
 #   - one candidate:   output it without running the filter
 #   - empty selection: output nothing and return 0 (e.g. fzf cancelled)
 enhanz::filter() {
+  emulate -L zsh
   local input selected REPLY
   local -a lines
   input="$(command cat)"
@@ -85,6 +88,7 @@ enhanz::filter() {
 # Print each path with a leading $HOME replaced by ~ (only on a path
 # boundary: $HOME2 is left as is).
 enhanz::abbrev() {
+  emulate -L zsh
   local line
   for line in "$@"; do
     if [[ "$line" == "$HOME" || "$line" == "$HOME"/* ]]; then
@@ -99,6 +103,7 @@ enhanz::abbrev() {
 # ~ when ENHANZ_USE_ABBREV=true (fzf passes {} single-quoted, e.g. '~/src',
 # so the shell would not expand it). Kept POSIX: fzf runs it with $SHELL.
 enhanz::preview::command() {
+  emulate -L zsh
   REPLY="$ENHANZ_PREVIEW"
   if [[ "$ENHANZ_USE_ABBREV" == true ]]; then
     local expand='p={}; case "$p" in "~"|"~/"*) p="$HOME${p#\~}";; esac; '
@@ -110,6 +115,7 @@ enhanz::preview::command() {
 # Set REPLY to ENHANZ_FILTER with {preview} replaced by the quoted preview
 # command, ready to be eval'd.
 enhanz::filter::command() {
+  emulate -L zsh
   local filter="$ENHANZ_FILTER"
   if [[ "$filter" == *'{preview}'* ]]; then
     enhanz::preview::command
@@ -121,6 +127,7 @@ enhanz::filter::command() {
 
 # Succeed if the command at the head of ENHANZ_FILTER can be run.
 enhanz::filter::available() {
+  emulate -L zsh
   local cmd="${(Q)${(z)ENHANZ_FILTER}[1]}"
   [[ -n "$cmd" ]] && whence -- "$cmd" >/dev/null
 }
@@ -129,18 +136,21 @@ enhanz::filter::available() {
 # an interactive shell whose stdin/stdout are terminals, with the filter
 # command available. Otherwise enhanz::cd behaves as plain builtin cd.
 enhanz::cd::ready() {
+  emulate -L zsh
   [[ -o interactive ]] && [[ -t 0 && -t 1 ]] && enhanz::filter::available
 }
 
 # Like enhanz::cd::ready, but for candidates piped into stdin
 # (e.g. `ghq list -p | cd`). The filter reads keys from /dev/tty.
 enhanz::cd::ready::stdin() {
+  emulate -L zsh
   [[ -o interactive ]] && [[ -p /dev/stdin && -t 1 ]] && enhanz::filter::available
 }
 
 # List the given path itself, followed by its subdirectories using fd.
 # Usage: enhanz::list::subdirs /some/path
 enhanz::list::subdirs() {
+  emulate -L zsh
   local base="${1:-.}"
   # Resolve to absolute path so fzf preview works correctly
   base="${base:A}"
@@ -153,6 +163,7 @@ enhanz::list::subdirs() {
 # Each entry carries a trailing slash, matching enhanz::list::subdirs.
 # Outputs nothing at the root directory.
 enhanz::list::parents() {
+  emulate -L zsh
   local dir="$PWD"
   while [[ "$dir" != / ]]; do
     dir="${dir:h}"
@@ -162,6 +173,7 @@ enhanz::list::parents() {
 
 # List the directory stack, most recent first, without $PWD and duplicates.
 enhanz::list::dirstack() {
+  emulate -L zsh
   local -aU dirs=("${dirstack[@]}")
   dirs=("${(@)dirs:#${(b)PWD}}")
   (( ${#dirs} )) && print -rl -- "${dirs[@]}"
@@ -171,6 +183,7 @@ enhanz::list::dirstack() {
 # List zoxide entries with $HOME prepended.
 # The current directory is excluded, as enhancd does for its history.
 enhanz::list::zoxide() {
+  emulate -L zsh
   echo "$HOME"
   zoxide query --list --exclude "$PWD"
 }
@@ -178,6 +191,7 @@ enhanz::list::zoxide() {
 # Set REPLY to the interactive mode the argument triggers
 # (hyphen / single_dot / double_dot / home), or to "" if none.
 enhanz::cd::mode() {
+  emulate -L zsh
   local arg="$1"
   REPLY=""
   [[ -z "$arg" ]] && return
@@ -199,6 +213,9 @@ enhanz::cd::mode() {
 # ---------------------------------------------------------------------------
 
 enhanz::cd() {
+  # Not `emulate -L zsh`: builtin cd must keep the user's options such as
+  # AUTO_PUSHD, CHASE_LINKS or PUSHD_SILENT. Only reset what this code needs.
+  setopt local_options no_ksh_arrays no_sh_glob
   local dest REPLY
 
   # Two-argument form (cd old new): builtin cd
