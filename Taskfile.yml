@@ -11,6 +11,7 @@ tasks:
       - init.sh
       - .shellspec
       - spec/**
+      - tools/**
     status:
       - docker image inspect {{.IMAGE_NAME}} >/dev/null 2>&1
     cmd: docker build -t {{.IMAGE_NAME}} .

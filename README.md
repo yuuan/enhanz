@@ -29,6 +29,7 @@ That experience is not my invention. It is the one [enhancd](https://github.com/
   * [Using a plugin manager](#using-a-plugin-manager)
 * [Configuration](#configuration)
 * [enhanz and enhancd](#enhanz-and-enhancd)
+  * [Migrating from enhancd](#migrating-from-enhancd)
 * [Known issues](#known-issues)
 * [Development](#development)
 * [Acknowledgements](#acknowledgements)
@@ -374,6 +375,17 @@ Visited directories | its own log (`~/.enhancd/enhancd.log`) | zoxide's frecency
 Filter | the first available of `fzy:fzf:peco:sk:zf` | a single command (`fzf-tmux` by default)
 Custom options (`config.ltsv`) | yes | no
 Without a filter or a terminal | builtin `cd` when no filter is found | builtin `cd` when not interactive, not on a terminal, or no filter is found
+
+### Migrating from enhancd
+
+`tools/import-enhancd.zsh` copies enhancd's log into zoxide's database, so that `cd` lists the directories you have been using from the start.
+
+```zsh
+zsh tools/import-enhancd.zsh --dry-run | less   # see what will be imported
+zsh tools/import-enhancd.zsh                    # import ${ENHANCD_DIR:-~/.enhancd}/enhancd.log
+```
+
+enhancd's log records neither how often nor when you visited a directory, only an order, and it also holds directories that enhancd scanned but you never entered. So the script gives each directory a rank of at most 1, higher for newer ones, which is less than a single real visit adds. Your own visits soon rank above the imported ones, and zoxide's aging removes those you never visit again. Directories that no longer exist, and those matching `_ZO_EXCLUDE_DIRS`, are skipped; entries already in the database are merged. Pass `--limit N` to import only the newest `N` directories, or a path to read another log.
 
 ## Known issues
 

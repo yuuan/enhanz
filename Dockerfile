@@ -24,5 +24,6 @@ RUN git clone --depth 1 https://github.com/shellspec/shellspec.git /opt/shellspe
 WORKDIR /app
 COPY init.sh .shellspec ./
 COPY spec/ spec/
+COPY tools/ tools/
 
 ENTRYPOINT ["shellspec"]
