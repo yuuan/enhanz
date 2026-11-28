@@ -239,6 +239,40 @@ Describe "enhanz::cd dispatch"
     End
   End
 
+  Describe "without zoxide"
+    # Hide the zoxide stub, what `zoxide init` defined (zi and the chpwd
+    # hook) and any zoxide binary
+    without_zoxide() {
+      unfunction zoxide zi 2>/dev/null
+      chpwd_functions=("${(@)chpwd_functions:#__zoxide_hook}")
+      local PATH=/nonexistent-enhanz-bin
+      "$@"
+    }
+
+    It "moves to \$HOME with no arguments, as builtin cd"
+      export ENHANZ_FILTER="false"  # would cancel if it were called
+      cd /tmp
+      When call without_zoxide enhanz::cd
+      The variable PWD should equal "$HOME"
+      The error should equal ""
+    End
+
+    It "fails like builtin cd for a non-existing path"
+      When call without_zoxide enhanz::cd nonexistent_xyz_path
+      The error should include "nonexistent_xyz_path"
+      The error should not include "command not found"
+      The status should be failure
+    End
+
+    It "goes back to OLDPWD with '-' when ENHANZ_HYPHEN_MODE=zi"
+      export ENHANZ_HYPHEN_MODE=zi
+      cd /usr; cd /tmp
+      When call without_zoxide enhanz::cd -
+      The variable PWD should equal "/usr"
+      The error should equal ""
+    End
+  End
+
   Describe "when filter returns empty"
     original_pwd="$PWD"
 

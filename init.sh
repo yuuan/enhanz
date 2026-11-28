@@ -147,6 +147,14 @@ enhanz::cd::ready::stdin() {
   [[ -o interactive ]] && [[ -p /dev/stdin && -t 1 ]] && enhanz::filter::available
 }
 
+# Succeed if the given command (e.g. zoxide, or zi defined by
+# `zoxide init zsh`) can be run. Without it, enhanz::cd falls back to
+# builtin cd for what needs zoxide.
+enhanz::has() {
+  emulate -L zsh
+  whence -- "$1" >/dev/null
+}
+
 # List the given path itself, followed by its subdirectories using fd
 # (fdfind on Debian/Ubuntu), or find when neither is installed.
 # Usage: enhanz::list::subdirs /some/path
@@ -273,7 +281,11 @@ enhanz::cd() {
     hyphen)
       case "$ENHANZ_HYPHEN_MODE" in
         zi)
-          zi
+          if enhanz::has zi; then
+            zi
+          else
+            builtin cd -
+          fi
           return
           ;;
         builtin)
@@ -309,6 +321,10 @@ enhanz::cd() {
     *)
       if (( $# == 0 )); then
         # No args: zoxide list (with ~ at top) -> fzf -> cd
+        if ! enhanz::has zoxide; then
+          builtin cd
+          return
+        fi
         dest="$(enhanz::list::zoxide | enhanz::filter)" || return
       elif [[ "$1" == - || -d "$1" ]]; then
         # "-" (when ENHANZ_ARG_HYPHEN is changed) or an existing directory
@@ -317,9 +333,13 @@ enhanz::cd() {
       elif builtin cd "$1" 2>/dev/null; then
         # A directory builtin cd can still reach (e.g. found via CDPATH)
         return
-      else
+      elif enhanz::has zi; then
         # Anything else: let zoxide handle it
         zi "$1"
+        return
+      else
+        # No zoxide: report the error as builtin cd does
+        builtin cd "$1"
         return
       fi
       ;;

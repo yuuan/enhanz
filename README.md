@@ -175,6 +175,8 @@ enhanz opens the finder only when all of the following are true:
 
 Otherwise, for example in a script, inside `$(...)`, or on a machine without fzf, `cd` behaves exactly like the builtin `cd`. `cd` goes to `$HOME`, `cd ..` goes up one level, `cd -` goes back to `$OLDPWD`, and a missing directory is an error instead of a call to `zi`. Custom arguments such as `ENHANZ_ARG_DOUBLE_DOT=...` are read as their plain meaning.
 
+Likewise, when zoxide is not installed, what needs it falls back to the builtin `cd`: `cd` with no arguments goes to `$HOME`, a missing directory is an error, and `ENHANZ_HYPHEN_MODE=zi` acts as `cd -`.
+
 ## Installation
 
 enhanz is a single zsh script, `init.sh`. However you install it, load it **after** `eval "$(zoxide init zsh)"`, and add the alias yourself. Unlike enhancd, enhanz does not create the `cd` alias for you, so you can pick any name you like.

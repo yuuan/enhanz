@@ -16,6 +16,8 @@
    - `single_dot` / `double_dot` / `home`: 候補を列挙して選ぶ
    - 当たらない: 引数なしなら zoxide の候補から選ぶ。`-`（`ENHANZ_ARG_HYPHEN` を変えた場合）か存在するディレクトリなら `builtin cd`。次に `builtin cd "$1"` を試し（`CDPATH` で見つかる場合）、失敗したら `zi "$1"`
 
+zoxide を使う 3 か所（引数なし、`zi "$1"`、`ENHANZ_HYPHEN_MODE=zi`）は、`enhanz::has` で `zoxide` / `zi` が見つからなければそれぞれ `builtin cd`、`builtin cd "$1"`、`builtin cd -` にする。
+
 `enhanz::cd::ready` の条件は `[[ -o interactive ]] && [[ -t 0 && -t 1 ]] && enhanz::filter::available`。`enhanz::cd::ready::stdin` は `-t 0` の代わりに `-p /dev/stdin` を見る（fzf は `/dev/tty` からキー入力を読むため）。
 
 選択の結果が空（キャンセル）なら終了ステータス 0 で何もしない。`enhanz::filter` が失敗した（候補 0 件で `no entry`）場合だけ 1 を返す。
@@ -61,6 +63,7 @@ p={}; case "$p" in "~"|"~/"*) p="$HOME${p#\~}";; esac; <ENHANZ_PREVIEW の {} �
 - `enhanz::cd::mode` - 引数が `ENHANZ_ARG_*` のどれに一致するかを `REPLY` に設定
 - `enhanz::cd::ready` - 対話的に動作できるか判定
 - `enhanz::cd::ready::stdin` - パイプで渡された候補を対話的に選べるか判定
+- `enhanz::has` - コマンド（関数を含む）が使えるか判定
 
 フィルタ
 
