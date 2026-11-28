@@ -27,6 +27,13 @@ fi
 
 : "${ENHANZ_FD_MAX_DEPTH:=1}"
 
+# What `cd .` and `cd ~` leave out of the list, separated by spaces or commas:
+#   dot       - directories starting with "." (fd without --hidden)
+#   gitignore - directories ignored by .gitignore (fd without --no-ignore-vcs)
+#   git       - .git directories (fd --exclude .git)
+# Set it to an empty string to list everything.
+: "${ENHANZ_EXCLUDE=dot gitignore git}"
+
 # Arguments that open the interactive selection (as enhancd's ENHANCD_ARG_*).
 # Set one to an empty string to disable it; the plain argument (e.g. "..")
 # then behaves as builtin cd. ENHANZ_ARG_HOME also matches its ~-expanded
@@ -157,22 +164,45 @@ enhanz::has() {
 
 # List the given path itself, followed by its subdirectories using fd
 # (fdfind on Debian/Ubuntu), or find when neither is installed.
+# ENHANZ_EXCLUDE decides what is left out (find cannot read .gitignore).
 # Usage: enhanz::list::subdirs /some/path
 enhanz::list::subdirs() {
   emulate -L zsh
-  local base="${1:-.}" dir
+  local base="${1:-.}" dir item
+  local -a fd_opts=(--type d --max-depth "${ENHANZ_FD_MAX_DEPTH}" --hidden --no-ignore-vcs)
+  local -a prune=()
+  for item in ${(s: :)ENHANZ_EXCLUDE//,/ }; do
+    case "$item" in
+      dot)
+        fd_opts=("${(@)fd_opts:#--hidden}")
+        prune+=(-o -name '.*')
+        ;;
+      gitignore)
+        fd_opts=("${(@)fd_opts:#--no-ignore-vcs}")
+        ;;
+      git)
+        fd_opts+=(--exclude .git)
+        prune+=(-o -name .git)
+        ;;
+      *)
+        echo "enhanz: unknown ENHANZ_EXCLUDE value '$item'" >&2
+        ;;
+    esac
+  done
+  # find: \( -name A -o -name B \) -prune -o ... (drop the leading -o)
+  (( ${#prune} )) && prune=('(' "${(@)prune[2,-1]}" ')' -prune -o)
+
   # Resolve to absolute path so fzf preview works correctly
   base="${base:A}"
   # Match fd's trailing-slash format for directories (avoid "//" for root)
   echo "${base%/}/"
   if (( $+commands[fd] )); then
-    fd --type d --max-depth "${ENHANZ_FD_MAX_DEPTH}" . "$base"
+    fd "${fd_opts[@]}" . "$base"
   elif (( $+commands[fdfind] )); then
-    fdfind --type d --max-depth "${ENHANZ_FD_MAX_DEPTH}" . "$base"
+    fdfind "${fd_opts[@]}" . "$base"
   elif (( $+commands[find] )); then
-    # Skip hidden directories as fd does (.gitignore is not supported)
     command find "$base" -mindepth 1 -maxdepth "${ENHANZ_FD_MAX_DEPTH}" \
-      -name '.*' -prune -o -type d -print 2>/dev/null |
+      "${prune[@]}" -type d -print 2>/dev/null |
       while IFS= read -r dir; do
         print -r -- "${dir}/"
       done

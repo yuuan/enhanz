@@ -299,7 +299,9 @@ End
 Describe "enhanz::list::subdirs (integration)"
   setup() {
     TEST_DIR="$(mktemp -d)"
-    mkdir -p "$TEST_DIR/aaa" "$TEST_DIR/bbb/ccc"
+    mkdir -p "$TEST_DIR/aaa" "$TEST_DIR/bbb/ccc" "$TEST_DIR/.hidden" "$TEST_DIR/ignored"
+    git -C "$TEST_DIR" init -q
+    echo "ignored/" > "$TEST_DIR/.gitignore"
   }
   cleanup() {
     rm -rf "$TEST_DIR"
@@ -343,6 +345,50 @@ Describe "enhanz::list::subdirs (integration)"
     The first line of output should start with "/"
   End
 
+  It "skips dot, .gitignore'd and .git directories by default"
+    When call enhanz::list::subdirs "$TEST_DIR"
+    The output should not include "${TEST_DIR}/.hidden/"
+    The output should not include "${TEST_DIR}/ignored/"
+    The output should not include "${TEST_DIR}/.git/"
+  End
+
+  It "lists dot directories when ENHANZ_EXCLUDE has no 'dot'"
+    export ENHANZ_EXCLUDE="gitignore git"
+    When call enhanz::list::subdirs "$TEST_DIR"
+    The output should include "${TEST_DIR}/.hidden/"
+    The output should not include "${TEST_DIR}/ignored/"
+    The output should not include "${TEST_DIR}/.git/"
+  End
+
+  It "lists .gitignore'd directories when ENHANZ_EXCLUDE has no 'gitignore'"
+    export ENHANZ_EXCLUDE="dot git"
+    When call enhanz::list::subdirs "$TEST_DIR"
+    The output should include "${TEST_DIR}/ignored/"
+    The output should not include "${TEST_DIR}/.hidden/"
+  End
+
+  It "lists everything when ENHANZ_EXCLUDE is empty"
+    export ENHANZ_EXCLUDE=""
+    When call enhanz::list::subdirs "$TEST_DIR"
+    The output should include "${TEST_DIR}/.hidden/"
+    The output should include "${TEST_DIR}/ignored/"
+    The output should include "${TEST_DIR}/.git/"
+  End
+
+  It "accepts commas as separators in ENHANZ_EXCLUDE"
+    export ENHANZ_EXCLUDE="gitignore,git"
+    When call enhanz::list::subdirs "$TEST_DIR"
+    The output should include "${TEST_DIR}/.hidden/"
+    The output should not include "${TEST_DIR}/.git/"
+  End
+
+  It "warns about an unknown value in ENHANZ_EXCLUDE"
+    export ENHANZ_EXCLUDE="dot hiddn"
+    When call enhanz::list::subdirs "$TEST_DIR"
+    The output should include "${TEST_DIR}/aaa/"
+    The error should include "unknown ENHANZ_EXCLUDE value 'hiddn'"
+  End
+
   It "respects ENHANZ_FD_MAX_DEPTH"
     export ENHANZ_FD_MAX_DEPTH=1
     When call enhanz::list::subdirs "$TEST_DIR"
@@ -355,7 +401,7 @@ End
 Describe "enhanz::list::subdirs without fd (integration)"
   setup() {
     TEST_DIR="$(mktemp -d)"
-    mkdir -p "$TEST_DIR/aaa" "$TEST_DIR/bbb/ccc" "$TEST_DIR/.hidden"
+    mkdir -p "$TEST_DIR/aaa" "$TEST_DIR/bbb/ccc" "$TEST_DIR/.hidden" "$TEST_DIR/.git"
     BIN_DIR="$(mktemp -d)"
   }
   cleanup() {
@@ -384,6 +430,31 @@ Describe "enhanz::list::subdirs without fd (integration)"
     The output should include "${TEST_DIR}/bbb/"
     The output should not include "${TEST_DIR}/bbb/ccc"
     The output should not include ".hidden"
+  End
+
+  It "lists dot directories but .git with find and ENHANZ_EXCLUDE='gitignore git'"
+    ln -s "$(command -v find)" "$BIN_DIR/find"
+    export ENHANZ_EXCLUDE="gitignore git"
+    When call list_with_bin
+    The output should include "${TEST_DIR}/.hidden/"
+    The output should include "${TEST_DIR}/aaa/"
+    The output should not include "${TEST_DIR}/.git/"
+  End
+
+  It "lists everything with find when ENHANZ_EXCLUDE is empty"
+    ln -s "$(command -v find)" "$BIN_DIR/find"
+    export ENHANZ_EXCLUDE=""
+    When call list_with_bin
+    The output should include "${TEST_DIR}/.hidden/"
+    The output should include "${TEST_DIR}/.git/"
+  End
+
+  It "applies ENHANZ_EXCLUDE to fdfind as well"
+    ln -s "$(command -v fd)" "$BIN_DIR/fdfind"
+    export ENHANZ_EXCLUDE="gitignore git"
+    When call list_with_bin
+    The output should include "${TEST_DIR}/.hidden/"
+    The output should not include "${TEST_DIR}/.git/"
   End
 
   It "respects ENHANZ_FD_MAX_DEPTH with find"

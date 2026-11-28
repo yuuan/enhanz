@@ -139,7 +139,7 @@ $ cd ..
 
 ### シングルドット (`.`)
 
-組み込みの `cd .` は何もしません。enhanz では、今いるディレクトリ自身とそのサブディレクトリを `fd` で一覧にします。深さは `ENHANZ_FD_MAX_DEPTH` (既定 `1`) で変えられます。`fd` と同じく、隠しディレクトリと `.gitignore` で無視されたディレクトリは出しません。`find` を使う場合は、隠しディレクトリだけを出しません。
+組み込みの `cd .` は何もしません。enhanz では、今いるディレクトリ自身とそのサブディレクトリを `fd` で一覧にします。深さは `ENHANZ_FD_MAX_DEPTH` (既定 `1`) で変えられます。既定では、`.` で始まるディレクトリ、`.gitignore` で無視されたディレクトリ、`.git` は出しません。出すものは `ENHANZ_EXCLUDE` で変えられます。
 
 ```console
 $ cd .
@@ -337,6 +337,27 @@ fzf はプレビューに候補を `'~/src'` のように引用符で囲んで�
 <summary><strong><code>ENHANZ_FD_MAX_DEPTH</code></strong></summary>
 
 `cd .` と `cd ~` でサブディレクトリを探す深さです。既定値は `1` です。
+
+</details>
+
+<details>
+<summary><strong><code>ENHANZ_EXCLUDE</code></strong></summary>
+
+`cd .` と `cd ~` の一覧から外すものです。次の値を、空白かカンマで区切って並べます。既定値は `dot gitignore git` です。
+
+値 | 外すもの
+---|---
+`dot` | `.` で始まるディレクトリ
+`gitignore` | `.gitignore` で無視されたディレクトリ
+`git` | `.git` ディレクトリ
+
+たとえば、`.config` などは出しつつ `.git` は隠したい場合は、次のようにします。
+
+```zsh
+export ENHANZ_EXCLUDE="gitignore git"
+```
+
+空文字列にすると、すべてを出します。fd が入っておらず `find` を使う場合は、`gitignore` は効きません。
 
 </details>
 

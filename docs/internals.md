@@ -28,7 +28,7 @@ zoxide を使う 3 か所（引数なし、`zi "$1"`、`ENHANZ_HYPHEN_MODE=zi`�
 |----------|------|------|-----------|
 | `enhanz::list::zoxide` | 先頭に `$HOME`、続けて zoxide の frecency 順 | カレントディレクトリ（`zoxide query --list --exclude "$PWD"`） | なし |
 | `enhanz::list::dirstack` | `$dirstack` の順（新しい順） | カレントディレクトリと重複（`local -aU`） | なし |
-| `enhanz::list::subdirs` | 指定パス自身、続けて `fd --type d --max-depth "$ENHANZ_FD_MAX_DEPTH"` の結果（`fd` がなければ `fdfind`、どちらもなければ `find -mindepth 1 -maxdepth N`） | fd の既定（隠しディレクトリ、`.gitignore`）。`find` では隠しディレクトリだけ | あり（fd に合わせる。`find` の結果には付け足す。`/` は `//` にしない） |
+| `enhanz::list::subdirs` | 指定パス自身、続けて `fd --type d --max-depth "$ENHANZ_FD_MAX_DEPTH"` の結果（`fd` がなければ `fdfind`、どちらもなければ `find -mindepth 1 -maxdepth N`） | `ENHANZ_EXCLUDE` に従う。fd には `--hidden --no-ignore-vcs` を付けておき、`dot` / `gitignore` があればそれぞれ外し、`git` があれば `--exclude .git` を足す。`find` では `dot` / `git` を `\( -name '.*' -o -name .git \) -prune` にし、`gitignore` は無視 | あり（fd に合わせる。`find` の結果には付け足す。`/` は `//` にしない） |
 | `enhanz::list::parents` | 直上の親から `/` まで | なし（`/` では何も出さない） | あり |
 
 `enhanz::list::subdirs` は指定パスを `${base:A}` で絶対パスにしてから使う。`enhanz::list::parents` は論理的な `$PWD` をそのまま使う（シンボリックリンクを解決しない）。

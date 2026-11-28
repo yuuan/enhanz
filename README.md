@@ -139,7 +139,7 @@ If you'd rather keep `cd ..` as a plain "go up one level", move this feature to 
 
 ### Single-dot (`.`)
 
-The builtin `cd .` does nothing. With enhanz, it lists the current directory itself and its subdirectories, using `fd`. The depth is controlled by `ENHANZ_FD_MAX_DEPTH` (default `1`). Like `fd`, hidden directories and those ignored by `.gitignore` are skipped. When enhanz falls back to `find`, only hidden directories are skipped.
+The builtin `cd .` does nothing. With enhanz, it lists the current directory itself and its subdirectories, using `fd`. The depth is controlled by `ENHANZ_FD_MAX_DEPTH` (default `1`). By default, directories starting with `.`, those ignored by `.gitignore` and `.git` are left out. Change this with `ENHANZ_EXCLUDE`.
 
 ```console
 $ cd .
@@ -337,6 +337,27 @@ When you change one of them, or set it to an empty string to turn the list off, 
 <summary><strong><code>ENHANZ_FD_MAX_DEPTH</code></strong></summary>
 
 How deep `cd .` and `cd ~` look for subdirectories. Defaults to `1`.
+
+</details>
+
+<details>
+<summary><strong><code>ENHANZ_EXCLUDE</code></strong></summary>
+
+What `cd .` and `cd ~` leave out of the list. List any of the following, separated by spaces or commas. Defaults to `dot gitignore git`.
+
+Value | Leaves out
+---|---
+`dot` | Directories starting with `.`
+`gitignore` | Directories ignored by `.gitignore`
+`git` | `.git` directories
+
+For example, to list `.config` and the like but still hide `.git`:
+
+```zsh
+export ENHANZ_EXCLUDE="gitignore git"
+```
+
+Set it to an empty string to list everything. When enhanz falls back to `find` because fd is not installed, `gitignore` has no effect.
 
 </details>
 
