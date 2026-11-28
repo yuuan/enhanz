@@ -212,6 +212,25 @@ Describe "enhanz::cd dispatch"
     End
   End
 
+  Describe "with a directory found via CDPATH"
+    zi() { echo "zi-was-called"; }
+    setup_cdpath() {
+      CDPATH_DIR="$(mktemp -d)"
+      mkdir -p "$CDPATH_DIR/enhanz-proj"
+    }
+    cleanup_cdpath() { rm -rf "$CDPATH_DIR"; }
+    Before "setup_cdpath"
+    After "cleanup_cdpath"
+
+    It "moves there as builtin cd does, without calling zi"
+      cd /usr
+      CDPATH="$CDPATH_DIR"
+      When call enhanz::cd enhanz-proj
+      The output should not include "zi-was-called"
+      The variable PWD should equal "$CDPATH_DIR/enhanz-proj"
+    End
+  End
+
   Describe "with a non-existing path"
     zi() { : ; }  # no-op stub
     It "delegates to zi"

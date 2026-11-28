@@ -284,6 +284,9 @@ enhanz::cd() {
         # "-" (when ENHANZ_ARG_HYPHEN is changed) or an existing directory
         builtin cd "$1"
         return
+      elif builtin cd "$1" 2>/dev/null; then
+        # A directory builtin cd can still reach (e.g. found via CDPATH)
+        return
       else
         # Anything else: let zoxide handle it
         zi "$1"

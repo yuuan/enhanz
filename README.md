@@ -72,8 +72,8 @@ Argument | Behavior
 `..` | List all parent directories of the current directory
 `.` | List the current directory and its subdirectories
 `~` | List `$HOME` and its subdirectories
-`<dir>` (exists) | Go to `dir` directly, like the builtin `cd`
-`<dir>` (does not exist) | Hand it over to zoxide's `zi <dir>`
+`<dir>` (exists, also via `CDPATH`) | Go to `dir` directly, like the builtin `cd`
+`<dir>` (not found) | Hand it over to zoxide's `zi <dir>`
 `-P`, `-L`, `--`, `+N`, `-N`, `cd old new` | Passed to the builtin `cd` as is
 
 A few rules apply to every list:

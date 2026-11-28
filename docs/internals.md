@@ -14,7 +14,7 @@
 6. 3 の結果で分岐する
    - `hyphen`: `ENHANZ_HYPHEN_MODE` に従う（`dirstack` / `zi` / `builtin`、それ以外は警告して `dirstack`）
    - `single_dot` / `double_dot` / `home`: 候補を列挙して選ぶ
-   - 当たらない: 引数なしなら zoxide の候補から選ぶ。`-`（`ENHANZ_ARG_HYPHEN` を変えた場合）か存在するディレクトリなら `builtin cd`。それ以外は `zi "$1"`
+   - 当たらない: 引数なしなら zoxide の候補から選ぶ。`-`（`ENHANZ_ARG_HYPHEN` を変えた場合）か存在するディレクトリなら `builtin cd`。次に `builtin cd "$1"` を試し（`CDPATH` で見つかる場合）、失敗したら `zi "$1"`
 
 `enhanz::cd::ready` の条件は `[[ -o interactive ]] && [[ -t 0 && -t 1 ]] && enhanz::filter::available`。`enhanz::cd::ready::stdin` は `-t 0` の代わりに `-p /dev/stdin` を見る（fzf は `/dev/tty` からキー入力を読むため）。
 
